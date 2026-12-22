@@ -1,0 +1,1 @@
+ALTER TABLE "rooms" ADD COLUMN "result_share" jsonb;

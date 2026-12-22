@@ -1,0 +1,56 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      APP_DOMAIN: "${APP_DOMAIN:?Set APP_DOMAIN}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      app: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "nc", "-z", "-w", "2", "127.0.0.1", "443"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+  app:
+    build: ..
+    image: "live-presentations:${APP_VERSION:-local}"
+    restart: unless-stopped
+    environment:
+      APP_URL: "https://${APP_DOMAIN:?Set APP_DOMAIN}"
+      APP_NAME: "${APP_NAME:?Set APP_NAME}"
+      APP_SOURCE_URL: "${APP_SOURCE_URL:?Set APP_SOURCE_URL}"
+      APP_LEGAL_URL: "${APP_LEGAL_URL:?Set APP_LEGAL_URL}"
+      DATABASE_URL: "postgresql://live:${POSTGRES_PASSWORD:?Set a URL-safe POSTGRES_PASSWORD}@postgres:5432/live"
+      BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET}"
+      TRUST_PROXY: "true"
+      SMTP_HOST: "${SMTP_HOST:?Set SMTP_HOST}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_SECURE: "${SMTP_SECURE:-false}"
+      SMTP_REQUIRE_TLS: "true"
+      SMTP_FROM: "${SMTP_FROM:?Set SMTP_FROM}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+    depends_on:
+      postgres: { condition: service_healthy }
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: live
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+      POSTGRES_DB: live
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "live", "-d", "live"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes: [production-db:/var/lib/postgresql]
+volumes:
+  production-db:
+  caddy-data:
+  caddy-config:

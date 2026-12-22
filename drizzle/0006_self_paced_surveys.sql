@@ -1,0 +1,1 @@
+ALTER TABLE "rooms" ALTER COLUMN "expires_at" DROP NOT NULL;

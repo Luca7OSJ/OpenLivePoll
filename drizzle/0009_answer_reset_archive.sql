@@ -1,0 +1,1 @@
+ALTER TABLE "rooms" ADD COLUMN "archived_before_reset" boolean DEFAULT false NOT NULL;

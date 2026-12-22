@@ -1,0 +1,65 @@
+{
+  "name": "live-presentations",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web 'tsx watch src/server/index.ts' 'vite'",
+    "build": "vite build && esbuild src/server/index.ts src/server/migrate.ts --bundle --packages=external --platform=node --format=esm --target=node24 --outdir=dist/server",
+    "start": "node dist/server/index.js",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/server/migrate.ts",
+    "test": "playwright test",
+    "test:load": "node tests/load.mjs",
+    "test:restart": "node tests/restart.mjs"
+  },
+  "dependencies": {
+    "@2toad/profanity": "3.3.0",
+    "@fontsource-variable/inter": "^5.3.1",
+    "@tabler/icons-react": "^3.55.0",
+    "better-auth": "^1.7.30",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^17.2.3",
+    "drizzle-orm": "^0.45.4",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.2.1",
+    "helmet": "^8.1.0",
+    "nodemailer": "^10.6.4",
+    "pdfjs-dist": "^6.5.438",
+    "pg": "^8.17.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "react-router-dom": "^7.13.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.10.0",
+    "@types/nodemailer": "^7.0.0",
+    "@types/pg": "^8.16.0",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.4",
+    "concurrently": "^9.2.1",
+    "drizzle-kit": "^0.31.9",
+    "esbuild": "^0.28.2",
+    "smtp-server": "^3.18.1",
+    "tsx": "^4.21.0",
+    "typescript": "~5.9.3",
+    "undici": "^8.14.1",
+    "vite": "^7.3.1"
+  },
+  "overrides": {
+    "esbuild": "^0.28.2"
+  }
+}

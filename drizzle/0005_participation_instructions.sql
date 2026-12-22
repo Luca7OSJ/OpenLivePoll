@@ -1,0 +1,1 @@
+ALTER TABLE "rooms" ADD COLUMN "show_instructions" boolean DEFAULT false NOT NULL;

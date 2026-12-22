@@ -1,0 +1,75 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: live
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: live
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U live -d live"
+          --health-interval 5s
+          --health-timeout 4s
+          --health-retries 10
+        ports: ["5432:5432"]
+    env:
+      DATABASE_URL: postgresql://live:ci-only@127.0.0.1:5432/live
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run db:migrate
+      - run: npm run db:migrate
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Test the production build
+        env:
+          NODE_ENV: production
+        run: |
+          npm test
+          npm run test:restart
+      - name: Smoke-test the production Compose stack over HTTPS
+        working-directory: deploy
+        env:
+          APP_DOMAIN: localhost
+          APP_NAME: OpenMeter
+          APP_SOURCE_URL: https://example.test/source
+          APP_LEGAL_URL: https://example.test/legal
+          POSTGRES_PASSWORD: compose-ci-only
+          BETTER_AUTH_SECRET: compose-ci-only-test-key-c599dc3a074d2eb6
+          SMTP_HOST: smtp.example.test
+          SMTP_FROM: openmeter@example.test
+        run: |
+          docker compose config --quiet
+          docker compose up --build --wait --wait-timeout 120
+          docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/caddy-root.crt"
+          curl --fail --silent --show-error --cacert "$RUNNER_TEMP/caddy-root.crt" https://localhost/api/health | jq -e '.ok == true'
+          curl --fail --silent --show-error --cacert "$RUNNER_TEMP/caddy-root.crt" https://localhost/login | grep -q '<div id="root">'
+      - name: Show container diagnostics
+        if: failure()
+        working-directory: deploy
+        run: |
+          docker compose ls
+          docker ps -a
+          docker ps -aq --filter label=com.docker.compose.project=deploy | xargs -r -n1 docker logs --tail 60
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: test-results/
+          if-no-files-found: ignore

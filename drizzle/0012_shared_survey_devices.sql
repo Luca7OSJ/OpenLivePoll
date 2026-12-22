@@ -1,0 +1,1 @@
+ALTER TABLE "participants" ADD COLUMN "handoff_id" uuid;
