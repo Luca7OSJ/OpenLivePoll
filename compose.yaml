@@ -3,6 +3,7 @@ services:
     build: .
     ports: ["127.0.0.1:3000:3000"]
     environment:
+      APP_CONTACT_EMAIL: "${APP_CONTACT_EMAIL:-}"
       APP_URL: "${APP_URL:-http://localhost:3000}"
       APP_NAME: "${APP_NAME:-OpenLivePoll}"
       APP_SOURCE_URL: "${APP_SOURCE_URL:-}"
