@@ -5,23 +5,11 @@ import pg from "pg";
 import sharp from "sharp";
 import { deckSchema, slideSchema, surveyContextHeader } from "../src/shared/model";
 import { presentationTemplates, slideTemplates } from "../src/client/templates";
+import { newestLink } from "./inbox";
 
 test.use({ actionTimeout: 8000 });
 
-const inbox = `http://127.0.0.1:${process.env.TEST_INBOX_PORT ?? "18025"}`;
 const password = "workshop-example-password";
-
-async function newestLink(email: string, operation: string) {
-  let link: string | undefined;
-  await expect.poll(async () => {
-    const response = await fetch(`${inbox}/?email=${encodeURIComponent(email)}`);
-    const messages = await response.json() as string[];
-    link = messages.flatMap((message) => message.match(/https?:\/\/[^\s]+/g) ?? [])
-      .filter((url) => new URL(url).pathname.includes(operation)).at(-1);
-    return Boolean(link);
-  }).toBe(true);
-  return link!;
-}
 
 async function newHost(page: Page) {
   const email = `host-${randomUUID()}@example.test`;

@@ -126,6 +126,8 @@ npm run test:restart
 npm run test:load
 ```
 
+To repeat only the account use cases, run `npm run test:accounts`. They cover sign-up, confirmation links, repeated sign-up, password reset, failed mail delivery and sign-in, with one test per use case in [`tests/accounts.spec.ts`](tests/accounts.spec.ts). Add a test there when you find another case. `npm test` and CI include them. A run can pause for up to a minute to stay within the app's limit for account emails.
+
 The tests start their own app processes and SMTP fixtures. Playwright uses ports 11025 and 18025 for those fixtures. Override them with `TEST_SMTP_PORT` and `TEST_INBOX_PORT` if needed. The restart check uses a real PostgreSQL database and verifies concurrent submissions, reconnect state after a process restart, quiz deadlines and cascading deletion. The load check opens 300 HTTP event streams across three rooms and submits 300 answers. It reports p95 slide update latency and checks delivery of the final tally to all 100 participants in the room with results enabled on their devices.
 
 ## Architecture and self-hosting
