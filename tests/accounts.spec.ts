@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import pg from "pg";
 import { testAuthSecret } from "./auth-secret";
-import { messagesFor, newestLink, rejectMail } from "./inbox";
+import { htmlMessagesFor, messagesFor, newestLink, rejectMail } from "./inbox";
 
 // One test per account use case. Add new cases here and run them with `npm run test:accounts`.
 test.use({ actionTimeout: 8000 });
@@ -307,5 +307,30 @@ test.describe("Anmeldung", () => {
     status = 500;
     await login(page, newAddress());
     await expect(page.getByRole("alert")).toContainText("gerade nicht möglich");
+  });
+});
+
+test.describe("Gestaltung", () => {
+  test("Button in der gestalteten Mail bestätigt das Konto und das Logo lädt", async ({ page, request }) => {
+    const email = newAddress();
+    await register(page, email);
+    await newestLink(email, "verify-email");
+    const [mail] = await htmlMessagesFor(email);
+    const markup = mail!.slice(mail!.indexOf("<!doctype html>"));
+    await page.setContent(markup);
+    const logo = await page.locator("img").getAttribute("src");
+    const image = await request.get(logo!);
+    expect(image.headers()).toMatchObject({ "content-type": "image/png", "cross-origin-resource-policy": "cross-origin" });
+    await page.getByRole("link", { name: "E-Mail-Adresse bestätigen", exact: true }).click();
+    await expect(page.getByText(verified)).toBeVisible();
+    await submitLogin(page, email);
+    await expectSignedIn(page);
+  });
+
+  test("Favicons sind eingebunden und erreichbar", async ({ page, request }) => {
+    await page.goto("/");
+    const icons = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href));
+    expect(icons).toHaveLength(3);
+    for (const icon of icons) expect((await request.get(icon)).headers()["content-type"]).toMatch(/^image\//);
   });
 });

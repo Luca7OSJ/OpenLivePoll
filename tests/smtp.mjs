@@ -18,7 +18,10 @@ const smtp = new SMTPServer({
       const body = Buffer.from(Buffer.concat(chunks).toString("latin1").replace(/=\r?\n/g, "")
         .replace(/=([0-9A-F]{2})/g, (_match, hex) => String.fromCharCode(parseInt(hex, 16))), "latin1").toString();
       const recipients = session.envelope.rcptTo.map(({ address }) => address.toLowerCase());
-      messages.push({ body, recipients });
+      const boundary = /boundary="([^"]+)"/.exec(body)?.[1];
+      const parts = boundary ? body.split(`--${boundary}`) : [body];
+      const part = (type) => parts.find((entry) => entry.trimStart().startsWith(`Content-Type: ${type}`));
+      messages.push({ body: part("text/plain") ?? body, html: part("text/html") ?? "", recipients });
       done();
     });
     stream.on("error", done);
@@ -32,5 +35,5 @@ http.createServer((request, response) => {
   if (request.method === "DELETE") rejected.delete(email);
   const matching = messages.filter((entry) => entry.recipients.includes(email));
   response.setHeader("Content-Type", "application/json");
-  response.end(JSON.stringify(matching.map(({ body }) => body)));
+  response.end(JSON.stringify(matching.map(({ body, html }) => url.searchParams.has("html") ? html : body)));
 }).listen(inboxPort, "127.0.0.1");
