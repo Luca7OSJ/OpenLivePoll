@@ -11,6 +11,7 @@ const env = z.object({
   APP_SOURCE_URL: z.union([z.httpUrl(), z.literal("")]).default(""),
   APP_LEGAL_URL: z.union([z.httpUrl(), z.literal("")]).default(""),
   APP_CONTACT_EMAIL: z.union([z.email(), z.literal("")]).default(""),
+  GA_MEASUREMENT_ID: z.union([z.string().regex(/^G-[A-Z0-9]+$/u), z.literal("")]).default(""),
   TRUST_PROXY: z.stringbool().default(false),
   BETTER_AUTH_SECRET: z.string().min(32),
   SMTP_HOST: z.string().min(1).default("127.0.0.1"),

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { IconArrowDownRight, IconArrowRight, IconChartBar, IconBulb, IconChartHistogram, IconBrandGithub, IconMessages, IconRestore } from "@tabler/icons-react";
 import { authClient, useResource } from "./api";
+import { AnalyticsConsent, AnalyticsSettingsButton, PageViews } from "./analytics";
 import { AuthPage, JoinPage } from "./entry";
 import { Brand, defaultSiteConfig, ErrorText, Loading, useSite, SiteContext, type SiteConfig } from "./ui";
 import "@fontsource-variable/inter";
@@ -58,12 +59,13 @@ function Protected() {
   if (isPending) return <Loading />;
   if (error && error.status !== 401) return <main className="entry-wrap"><ErrorText>Die Anmeldung konnte nicht geprüft werden.</ErrorText></main>;
   if (!data?.user.emailVerified) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
-  return <Outlet />;
+  return <><PageViews /><Outlet /></>;
 }
 
 function PublicLayout() {
   const site = useSite();
   return <div className="public-layout">
+    <PageViews />
     <header className="site-header">
       <Brand />
       <nav aria-label="Hauptnavigation">
@@ -78,9 +80,11 @@ function PublicLayout() {
         {site.source && <a href={site.source}><IconBrandGithub size={16} aria-hidden="true" /> Quellcode</a>}
         {site.legal && <a href={site.legal}>Datenschutz &amp; Impressum</a>}
         {site.contact && <a href={`mailto:${site.contact}`}>{site.contact}</a>}
+        <AnalyticsSettingsButton />
         <span>Open Source · AGPL-3.0</span>
       </div>
     </footer>
+    <AnalyticsConsent />
   </div>;
 }
 
