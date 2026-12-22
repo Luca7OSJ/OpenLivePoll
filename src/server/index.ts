@@ -72,7 +72,12 @@ app.get("/api/health", async (_req, res) => {
   res.json({ ok: true });
 });
 app.get("/api/config", (_req, res) => {
-  res.json({ name: config.APP_NAME, source: config.APP_SOURCE_URL, legal: config.APP_LEGAL_URL });
+  res.json({
+    name: config.APP_NAME,
+    source: config.APP_SOURCE_URL,
+    legal: config.APP_LEGAL_URL,
+    contact: config.APP_CONTACT_EMAIL,
+  });
 });
 
 app.post("/api/decks/:deck/rooms", async (req, res) => {

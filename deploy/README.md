@@ -17,6 +17,8 @@ openssl rand -hex 32
 
 Set `APP_DOMAIN` to the hostname without a scheme, port or path. Use the two generated values for `POSTGRES_PASSWORD` and `BETTER_AUTH_SECRET`. Set `APP_VERSION` to the release tag or Git revision and `APP_SOURCE_URL` to the corresponding public source. Set `APP_LEGAL_URL` to the deployment's privacy and operator information.
 
+Set `APP_CONTACT_EMAIL` to publish a clickable contact address in the public footer. Use an address that can receive mail. This setting is independent of the SMTP sender for account messages.
+
 Fill in your SMTP relay and verified sender address. Use port 587 and `SMTP_SECURE=false` for STARTTLS, or port 465 and `SMTP_SECURE=true` for implicit TLS. The application uses this relay for account verification, password reset and account deletion. Quote values containing dollar signs with single quotes in `.env`.
 
 ```sh
