@@ -2,9 +2,11 @@ import { createContext, useContext, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { IconChartBar, IconAlertCircle, IconLoader2, IconTextSize, IconCursorText, IconTypography, IconBolt, IconMessages, IconAdjustmentsHorizontal, IconListNumbers, IconHash, IconChartDots3, IconChartScatter, IconKeyboard, IconPhoto, IconMapPin, IconForms, IconQrcode, IconVideo, IconLayoutColumns, IconTrophy } from "@tabler/icons-react";
 import type { SlideType } from "../shared/model";
+import { defaultAppName } from "../shared/site";
 
 export interface SiteConfig { name: string; source: string; legal: string }
-export const SiteContext = createContext<SiteConfig>({ name: "Offene Live-Präsentationen", source: "", legal: "" });
+export const defaultSiteConfig: SiteConfig = { name: defaultAppName, source: "", legal: "" };
+export const SiteContext = createContext<SiteConfig>(defaultSiteConfig);
 export const useSite = () => useContext(SiteContext);
 
 export function Brand({ to = "/" }: { to?: string }) {

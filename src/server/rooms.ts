@@ -15,6 +15,7 @@ const day = 24 * 60 * 60 * 1000;
 const guestCookie = "live_participant";
 const surveyGuestCookie = "survey_participant";
 const sharedDeviceCookie = "survey_device";
+const legacySurveyContextHeader = "X-OpenMeter-Participant";
 const surveyCookieLifetime = 365 * day;
 const tokenPattern = /^[a-f0-9]{64}$/;
 const finishAnswerMs = 45_000;
@@ -117,12 +118,16 @@ export async function canHandOffSurvey(executor: Executor, room: Room, key: stri
   return Boolean(answer);
 }
 
+function readSurveyContext(req: Request) {
+  return req.get(surveyContextHeader) ?? req.get(legacySurveyContextHeader);
+}
+
 export async function handOffSurvey(id: string, req: Request, res: Response) {
   const { index, requestId } = z.object({ index: z.number().int().min(0), requestId: z.uuid() }).parse(req.body);
   const token = participantToken(req);
   if (!token) throw new HttpError(401, "Öffne zuerst die Umfrage.");
   const key = participantKey(id, token);
-  if (req.get(surveyContextHeader) !== guestContext(key)) {
+  if (readSurveyContext(req) !== guestContext(key)) {
     throw new HttpError(409, "Die Teilnahme hat sich geändert. Lade die Umfrage neu.");
   }
   const nextToken = createHmac("sha256", config.BETTER_AUTH_SECRET)
@@ -179,7 +184,7 @@ export async function joinRoom(req: Request, res: Response) {
 export function guestAccess(req: Request, roomId: string): Extract<Access, { viewer: "guest" }> {
   const cookie = participantToken(req);
   if (!cookie) throw new HttpError(401, "Tritt der Sitzung mit einem Raumcode bei.");
-  return { viewer: "guest", key: participantKey(roomId, cookie), context: req.get(surveyContextHeader) };
+  return { viewer: "guest", key: participantKey(roomId, cookie), context: readSurveyContext(req) };
 }
 
 export async function accessFor(req: Request, roomId: string, viewer: Viewer): Promise<Access> {

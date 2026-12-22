@@ -210,14 +210,18 @@ function LiveRoom({ id, view, review, surveyComplete }: { id: string; view: View
 
   async function nextParticipant() {
     if (!state || !context) return;
-    const storageKey = `openmeter-handoff:${id}:${context}`;
+    const storageKey = `openlivepoll-handoff:${id}:${context}`;
+    const legacyStorageKey = `openmeter-handoff:${id}:${context}`;
     let requestId = handoffRequest.current?.context === context ? handoffRequest.current.id : undefined;
-    try { requestId ??= sessionStorage.getItem(storageKey) ?? undefined; } catch {}
+    try { requestId ??= sessionStorage.getItem(storageKey) ?? sessionStorage.getItem(legacyStorageKey) ?? undefined; } catch {}
     requestId ??= draftId();
     handoffRequest.current = { context, id: requestId };
     try { sessionStorage.setItem(storageKey, requestId); } catch {}
     if (await action("/next-participant", "POST", { index: state.index, requestId })) {
-      try { sessionStorage.removeItem(storageKey); } catch {}
+      try {
+        sessionStorage.removeItem(storageKey);
+        sessionStorage.removeItem(legacyStorageKey);
+      } catch {}
       window.location.replace(base);
     }
   }

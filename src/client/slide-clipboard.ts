@@ -3,7 +3,8 @@ import { z } from "zod";
 import { deckDraftSchema, type Slide } from "../shared/model";
 import { draftId } from "./editor-draft";
 
-const storageKey = "openmeter:slide-clipboard";
+const storageKey = "openlivepoll:slide-clipboard";
+const legacyStorageKey = "openmeter:slide-clipboard";
 const clipboardSchema = z.object({
   owner: z.string().min(1),
   deckId: z.uuid().optional(),
@@ -15,13 +16,13 @@ let tabClipboard: string | null = null;
 
 function readClipboard() {
   if (tabClipboard !== null) return tabClipboard;
-  try { return localStorage.getItem(storageKey); }
+  try { return localStorage.getItem(storageKey) ?? localStorage.getItem(legacyStorageKey); }
   catch { return null; }
 }
 
 function subscribe(listener: () => void) {
   function onStorage(event: StorageEvent) {
-    if (event.key !== storageKey && event.key !== null) return;
+    if (event.key !== storageKey && event.key !== legacyStorageKey && event.key !== null) return;
     tabClipboard = null;
     listener();
   }

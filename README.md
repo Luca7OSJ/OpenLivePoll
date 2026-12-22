@@ -1,4 +1,4 @@
-# OpenMenti
+# OpenLivePoll
 
 An open-source classroom and workshop tool for live presentations. Hosts prepare slides, run a session and display it in a separate projector window. Participants join via QR code, link or room code in a mobile browser. The interface is currently in German.
 
@@ -41,7 +41,7 @@ docker compose up --build -d
 
 For a host-paced question, choose **Antwortzeit beim Öffnen** to start a countdown the first time you show the slide. The timer continues when you visit another slide. Use **Countdown abbrechen** or press **0** while it is running to keep collecting answers without a time limit.
 
-In the host controls, use **Antworten zurücksetzen** to start a fresh round for the current question or for every question slide. The room code and participant connections stay active. When the selected questions already have answers, OpenMenti saves the full results snapshot in **Sitzungsverlauf**. Audience questions and reactions stay in the active room. A configured question timer starts again for the new round. For a timed quiz, start the quiz question again.
+In the host controls, use **Antworten zurücksetzen** to start a fresh round for the current question or for every question slide. The room code and participant connections stay active. When the selected questions already have answers, OpenLivePoll saves the full results snapshot in **Sitzungsverlauf**. Audience questions and reactions stay in the active room. A configured question timer starts again for the new round. For a timed quiz, start the quiz question again.
 
 When the host advances, participants who have started an answer to an open question have up to 45 seconds to send it or choose **Zur aktuellen Folie**. A running timer can shorten that window. Close voting before advancing to end it immediately. Competition quizzes advance with the host.
 
@@ -59,7 +59,7 @@ Open **Folienübersicht** to browse the presentation as thumbnails. The previews
 
 Open the three-dot menu beside a slide with a tap, right-click or Shift+F10. The menu applies to the selected slides when opened on one of them. Use it to insert a slide after the current one, compare questions, or run the copy, reorder and reserve actions. With focus in the slide list, Ctrl or Cmd+D duplicates the selection and Delete removes it.
 
-Use the copy and paste buttons to reuse the current slide or a selection in another presentation. The OpenMenti clipboard is available to the same account across tabs in the same browser. With focus in the slide list, Ctrl or Cmd+C copies the current selection. Ctrl or Cmd+V pastes after the current slide when focus is outside a text field. A new presentation can also start with the copied slides.
+Use the copy and paste buttons to reuse the current slide or a selection in another presentation. The OpenLivePoll clipboard is available to the same account across tabs in the same browser. With focus in the slide list, Ctrl or Cmd+C copies the current selection. Ctrl or Cmd+V pastes after the current slide when focus is outside a text field. A new presentation can also start with the copied slides.
 
 Choose **Vergleichsfolie** in the slide picker and select two earlier questions. You can also mark the two questions and choose **Vergleichen**. Private and reserve questions, forms and competition quizzes are excluded. The comparison appears immediately by default. Use **Ergebnisse auf dieser Folie** to require a manual release. Release a number guess or image-pin question on its source slide before showing it in the comparison. When copying a comparison to another presentation, include its two sources to keep their links.
 
@@ -134,4 +134,4 @@ React renders the host, projector and participant views. Express serves the buil
 
 Uploads are resized, stripped of metadata and saved in PostgreSQL as WebP. Images can be fetched by their owner and by authorized viewers of the relevant slide. Each host has 64 MiB of image storage. Uploads reclaim space from files that have gone unreferenced for at least 24 hours. Images referenced by a current deck or saved session stay available.
 
-See [deployment and recovery](deploy/README.md), [contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md).
+See [deployment and recovery](deploy/README.md), [GitHub and hosting maintenance](deploy/MAINTENANCE.md), [contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md).

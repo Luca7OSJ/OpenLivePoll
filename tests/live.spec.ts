@@ -347,7 +347,7 @@ test("shows participant instructions and corrects the current question without l
     await second.getByRole("button", { name: "Antwort senden", exact: true }).click();
     await expect(second.getByRole("heading", { name: "Was nehmen wir mit?", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Vorherige Folie", exact: true }).click();
-    expect((await (await page.request.get(`${room}/state?view=host`)).json()).results.options).toEqual([1, 1]);
+    await expect.poll(async () => (await (await page.request.get(`${room}/state?view=host`)).json()).results?.options).toEqual([1, 1]);
     expect((await (await page.request.get(`/api${deckPath}`)).json()).slides[0]).toMatchObject(original);
     page.once("dialog", (prompt) => void prompt.accept());
     await page.getByRole("button", { name: "Sitzung beenden" }).click();
@@ -444,9 +444,9 @@ test("keeps started answers when the host advances and lets guests follow the cu
 
     await previous.click();
     const hostState = async () => (await page.request.get(`${room}/state?view=host`)).json();
-    expect((await hostState()).results.options).toEqual([0, 1]);
+    await expect.poll(async () => (await hostState()).results?.options).toEqual([0, 1]);
     await previous.click();
-    expect((await hostState()).results.words).toEqual([{ text: "teamgeist", count: 1 }, { text: "tempo", count: 1 }]);
+    await expect.poll(async () => (await hostState()).results?.words).toEqual([{ text: "teamgeist", count: 1 }, { text: "tempo", count: 1 }]);
   } finally { await Promise.all([firstGuest.close(), secondGuest.close()]); }
 });
 
@@ -4108,11 +4108,18 @@ test("copies draft slides across tabs for the same host and respects the inserti
     await expect(destination.getByRole("alert")).toContainText("Platz für eine Folie");
     expect((await readSlides(almostFull)).length).toBe(49);
 
-    const raw = await page.evaluate(() => localStorage.getItem("openmeter:slide-clipboard"));
+    const raw = await page.evaluate(() => localStorage.getItem("openlivepoll:slide-clipboard"));
+    expect(raw).not.toBeNull();
+    await destination.evaluate((stored) => {
+      localStorage.setItem("openmeter:slide-clipboard", stored!);
+      localStorage.removeItem("openlivepoll:slide-clipboard");
+    }, raw);
+    await destination.goto("/decks/new");
+    await expect(destination.getByRole("button", { name: "2 Folien einfügen", exact: true })).toBeVisible();
     const other = await browser.newContext();
     try {
       const stranger = await other.newPage();
-      await stranger.addInitScript((stored) => { if (stored) localStorage.setItem("openmeter:slide-clipboard", stored); }, raw);
+      await stranger.addInitScript((stored) => { if (stored) localStorage.setItem("openlivepoll:slide-clipboard", stored); }, raw);
       await newHost(stranger);
       await stranger.goto("/decks/new");
       await expect(stranger.getByRole("heading", { name: "Erste Folie auswählen", exact: true })).toBeVisible();

@@ -1,4 +1,6 @@
-# Deploy OpenMenti on a single server
+# Deploy OpenLivePoll on a single server
+
+For an existing installation, see the [GitHub and hosting maintenance runbook](MAINTENANCE.md).
 
 Run the production stack on a server with Docker and the Compose plugin. Point a dedicated hostname such as `live.example.org` to that server and make TCP ports 80 and 443 reachable. Only Caddy publishes ports. It obtains the HTTPS certificate and forwards live event streams without compressing them. Link to the hostname from your website.
 
@@ -42,8 +44,8 @@ docker compose exec -T postgres pg_dump -U live -d live -Fc > live-backup.dump
 Rehearse the restore on a fresh isolated stack before launch and after schema changes. Use a separate machine or Compose project and an empty volume. Start only its PostgreSQL service.
 
 ```sh
-docker compose -p openmeter-restore up --wait postgres
-docker compose -p openmeter-restore exec -T postgres pg_restore -U live -d live --single-transaction --exit-on-error < live-backup.dump
+docker compose -p openlivepoll-restore up --wait postgres
+docker compose -p openlivepoll-restore exec -T postgres pg_restore -U live -d live --single-transaction --exit-on-error < live-backup.dump
 ```
 
 On the isolated instance, point `APP_DOMAIN` to a test hostname, configure a test SMTP relay, and start the restored stack with the same project name. Confirm that a test host can sign in and open their restored deck. If removing a release requires rolling back an incompatible migration, restore a matching backup in a separate instance and verify it before moving traffic.

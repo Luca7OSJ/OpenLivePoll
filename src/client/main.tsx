@@ -4,7 +4,7 @@ import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation } fro
 import { IconArrowDownRight, IconArrowRight, IconChartBar, IconBulb, IconChartHistogram, IconBrandGithub, IconMessages, IconRestore } from "@tabler/icons-react";
 import { authClient, useResource } from "./api";
 import { AuthPage, JoinPage } from "./entry";
-import { Brand, ErrorText, Loading, useSite, SiteContext, type SiteConfig } from "./ui";
+import { Brand, defaultSiteConfig, ErrorText, Loading, useSite, SiteContext, type SiteConfig } from "./ui";
 import "@fontsource-variable/inter";
 import "./modern-minimal.css";
 import "./style.css";
@@ -23,7 +23,7 @@ const ResultPrintPage = lazy(() => import("./result-print-page").then((module) =
 function App() {
   const { data } = useResource<SiteConfig>("/config");
   useEffect(() => { if (data) document.title = data.name; }, [data]);
-  return <SiteContext.Provider value={data ?? { name: "Offene Live-Präsentationen", source: "", legal: "" }}>
+  return <SiteContext.Provider value={data ?? defaultSiteConfig}>
     <Suspense fallback={<Loading />}><Routes>
       <Route element={<PublicLayout />}>
         <Route index element={<Home />} />

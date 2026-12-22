@@ -47,13 +47,13 @@ jobs:
         working-directory: deploy
         env:
           APP_DOMAIN: localhost
-          APP_NAME: OpenMeter
+          APP_NAME: OpenLivePoll
           APP_SOURCE_URL: https://example.test/source
           APP_LEGAL_URL: https://example.test/legal
           POSTGRES_PASSWORD: compose-ci-only
           BETTER_AUTH_SECRET: compose-ci-only-test-key-c599dc3a074d2eb6
           SMTP_HOST: smtp.example.test
-          SMTP_FROM: openmeter@example.test
+          SMTP_FROM: openlivepoll@example.test
         run: |
           docker compose config --quiet
           docker compose up --build --wait --wait-timeout 120

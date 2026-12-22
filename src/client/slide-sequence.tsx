@@ -174,7 +174,7 @@ export function SlideSequence({ slides, index, adding, addButton, selected, onSe
         }}
         onDragStart={(event) => {
           event.dataTransfer.effectAllowed = "move";
-          event.dataTransfer.setData("application/x-openmeter-slide", String(position));
+          event.dataTransfer.setData("application/x-openlivepoll-slide", String(position));
           setDragging(position);
         }}
         onDragOver={(event) => {

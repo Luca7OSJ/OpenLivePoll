@@ -8,7 +8,7 @@ import { responseVotingSchema, type ResponseVoteResult, type ResponseVotingPhase
 export const slideTypes = ["text", "image", "video", "instructions", "compare", "choice", "cloud", "open", "form", "scale", "ranking", "points", "grid", "guess", "pin", "quiz", "quiz-text", "leaderboard", "qa"] as const;
 export type SlideType = (typeof slideTypes)[number];
 export const defaultInstructionsTitle = "So nimmst du teil";
-export const surveyContextHeader = "X-OpenMeter-Participant";
+export const surveyContextHeader = "X-OpenLivePoll-Participant";
 export const maxSlideTitleLength = 160;
 export const maxParticipantInfoLength = 300;
 export const maxOpenResponses = 5;

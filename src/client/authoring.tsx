@@ -820,7 +820,7 @@ function SlideItems({ slide, change, colors, inputs }: {
         <span className="option-grip" draggable={items.length > 1} aria-hidden="true"
           onDragStart={(event) => {
             event.dataTransfer.effectAllowed = "move";
-            event.dataTransfer.setData("application/x-openmeter-option", String(index));
+            event.dataTransfer.setData("application/x-openlivepoll-option", String(index));
             setDrag({ from: index });
           }}
           onDragEnd={() => setDrag(undefined)}>
