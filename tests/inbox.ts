@@ -7,6 +7,10 @@ export async function messagesFor(email: string) {
   return await (await fetch(address(email))).json() as string[];
 }
 
+export async function htmlMessagesFor(email: string) {
+  return await (await fetch(`${address(email)}&html`)).json() as string[];
+}
+
 export async function rejectMail(email: string, reject: boolean) {
   await fetch(address(email), { method: reject ? "PUT" : "DELETE" });
 }

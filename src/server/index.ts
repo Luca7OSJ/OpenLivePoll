@@ -279,6 +279,10 @@ app.post("/api/live/:room/questions/:question/votes", limit(3000, 60000), async 
 
 app.use("/api", (_req, res) => res.status(404).json({ error: "Diese Seite wurde nicht gefunden." }));
 const client = path.resolve("dist/client");
+// Webmail pages load the logo from another origin.
+app.get("/mail-logo.png", (_req, res) => {
+  res.set("Cross-Origin-Resource-Policy", "cross-origin").sendFile("mail-logo.png", { root: client });
+});
 app.use(express.static(client, { index: false, maxAge: 0 }));
 app.get(["/results/:room", "/results/:room/print", "/host/:room/print"], (_req, res) => {
   res.set("X-Robots-Tag", "noindex, nofollow").sendFile("index.html", { root: client });
