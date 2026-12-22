@@ -4,8 +4,8 @@ import { IconChartBar, IconAlertCircle, IconLoader2, IconTextSize, IconCursorTex
 import type { SlideType } from "../shared/model";
 import { defaultAppName } from "../shared/site";
 
-export interface SiteConfig { name: string; source: string; legal: string }
-export const defaultSiteConfig: SiteConfig = { name: defaultAppName, source: "", legal: "" };
+export interface SiteConfig { name: string; source: string; legal: string; contact: string }
+export const defaultSiteConfig: SiteConfig = { name: defaultAppName, source: "", legal: "", contact: "" };
 export const SiteContext = createContext<SiteConfig>(defaultSiteConfig);
 export const useSite = () => useContext(SiteContext);
 

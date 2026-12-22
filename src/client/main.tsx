@@ -77,6 +77,7 @@ function PublicLayout() {
       <div>
         {site.source && <a href={site.source}><IconBrandGithub size={16} aria-hidden="true" /> Quellcode</a>}
         {site.legal && <a href={site.legal}>Datenschutz &amp; Impressum</a>}
+        {site.contact && <a href={`mailto:${site.contact}`}>{site.contact}</a>}
         <span>Open Source · AGPL-3.0</span>
       </div>
     </footer>
