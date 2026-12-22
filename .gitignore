@@ -8,3 +8,5 @@ test-results/
 .DS_Store
 *.dump
 /deploy/operator.local.md
+/deploy/legal/
+/legal/

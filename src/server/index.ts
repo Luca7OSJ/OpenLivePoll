@@ -284,6 +284,8 @@ app.post("/api/live/:room/questions/:question/votes", limit(3000, 60000), async 
 });
 
 app.use("/api", (_req, res) => res.status(404).json({ error: "Diese Seite wurde nicht gefunden." }));
+// Operator-specific imprint and privacy page. It is mounted at runtime and kept out of the repository.
+app.use("/legal", express.static(path.resolve("legal"), { maxAge: 0 }));
 const client = path.resolve("dist/client");
 app.use(express.static(client, { index: false, maxAge: 0 }));
 app.get(["/results/:room", "/results/:room/print", "/host/:room/print"], (_req, res) => {

@@ -17,6 +17,8 @@ openssl rand -hex 32
 
 Set `APP_DOMAIN` to the hostname without a scheme, port or path. Use the two generated values for `POSTGRES_PASSWORD` and `BETTER_AUTH_SECRET`. Set `APP_VERSION` to the release tag or Git revision and `APP_SOURCE_URL` to the corresponding public source. Set `APP_LEGAL_URL` to the deployment's privacy and operator information.
 
+The app can serve that information itself. Put a self-contained `index.html` in `deploy/legal/`, which Git ignores, and set `APP_LEGAL_URL` to `https://<APP_DOMAIN>/legal/`. Changes to the file apply without a rebuild.
+
 Set `APP_CONTACT_EMAIL` to publish a clickable contact address in the public footer. Use an address that can receive mail. This setting is independent of the SMTP sender for account messages.
 
 Set `GA_MEASUREMENT_ID` to a Google Analytics 4 measurement ID such as `G-XXXXXXXXXX` to measure page views. Leave it empty to run without analytics. Google Analytics loads only after a visitor agrees in the consent banner, and visitors can change their choice from the footer. Describe Google Analytics in the page behind `APP_LEGAL_URL` first. Turn off enhanced measurement in the GA4 web stream, because its automatic events can include full link addresses.

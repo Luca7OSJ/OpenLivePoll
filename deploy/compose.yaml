@@ -37,6 +37,7 @@ services:
       SMTP_FROM: "${SMTP_FROM:?Set SMTP_FROM}"
       SMTP_USER: "${SMTP_USER:-}"
       SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+    volumes: [./legal:/app/legal:ro]
     depends_on:
       postgres: { condition: service_healthy }
   postgres:
