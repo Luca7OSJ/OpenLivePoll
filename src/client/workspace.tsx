@@ -12,7 +12,7 @@ import { SlideSequence, type SlideSelectMode } from "./slide-sequence";
 import { slideActionShortcut, type SlideAction } from "./slide-action-menu";
 import { copySlidesWithReferences, useSlideClipboard } from "./slide-clipboard";
 import { presentationTemplates } from "./templates";
-import { closeMenu, FolderDialog, FolderTile, FolderTrail, folderLink, type FolderAction } from "./folders";
+import { closeMenu, FolderDialog, FolderShapes, FolderTile, FolderTrail, folderLink, type FolderAction } from "./folders";
 import { SpeakerNotesEditor } from "./speaker-notes";
 import { DesignSettings } from "./design-settings";
 import { LiveSettingsPanel } from "./live-settings-panel";
@@ -154,12 +154,19 @@ export function Dashboard() {
     {notice && notice.folderId === folderId && <p className="feedback success" role="status">{notice.text}</p>}
     {!decks && !error && !folderError && <Loading />}
     {missing && <Link to="/decks" className="button outline">Zu meinen Präsentationen</Link>}
-    {folders && allDecks && subfolders.length > 0 && <ul className="folder-grid" aria-label="Ordner">
-      {subfolders.map((folder) => <FolderTile key={folder.id} folder={folder} disabled={Boolean(pending)}
-        deckCount={allDecks.filter((deck) => deck.folderId === folder.id).length}
-        folderCount={folders.filter(({ parentId }) => parentId === folder.id).length}
-        onAction={setFolderAction} onDelete={(entry) => void deleteFolder(entry)} />)}
-    </ul>}
+    {folders && allDecks && subfolders.length > 0 && <>
+      <FolderShapes />
+      <ul className="folder-grid" aria-label="Ordner">
+        {subfolders.map((folder) => {
+          const inside = allDecks.filter((deck) => deck.folderId === folder.id);
+          const nested = sortedFolders(folders, folder.id);
+          return <FolderTile key={folder.id} folder={folder} disabled={Boolean(pending)}
+            titles={[...inside.map(({ title }) => title.trim() || untitled), ...nested.map(({ name }) => name)]}
+            deckCount={inside.length} folderCount={nested.length}
+            onAction={setFolderAction} onDelete={(entry) => void deleteFolder(entry)} />;
+        })}
+      </ul>
+    </>}
     {decks?.length === 0 && folderId && !missing && subfolders.length === 0 && <div className="empty-panel">
       <h2>Dieser Ordner ist leer</h2>
       <p>Erstelle hier eine Präsentation oder verschiebe eine vorhandene über ihr Drei-Punkte-Menü hierher.</p>

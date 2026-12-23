@@ -64,6 +64,7 @@ jobs:
         if: failure()
         working-directory: deploy
         run: |
+          sudo ss -tulpn 'sport = :80 or sport = :443'
           docker compose ls
           docker ps -a
           docker ps -aq --filter label=com.docker.compose.project=deploy | xargs -r -n1 docker logs --tail 60

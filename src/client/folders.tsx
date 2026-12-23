@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { Link } from "react-router-dom";
-import { IconChevronRight, IconDots, IconFolder, IconFolderShare, IconPencil, IconTrash } from "@tabler/icons-react";
+import { IconChevronRight, IconDots, IconFolderShare, IconPencil, IconTrash } from "@tabler/icons-react";
 import { folderTree, maxFolderNameLength, type Folder } from "../shared/folders";
 import { api, message } from "./api";
 import { ErrorText } from "./ui";
@@ -27,18 +27,52 @@ export function FolderTrail({ path }: { path: Folder[] }) {
   </ol></nav>;
 }
 
-export function FolderTile({ folder, deckCount, folderCount, disabled, onAction, onDelete }: {
-  folder: Folder; deckCount: number; folderCount: number; disabled: boolean;
+const backShape = "M0 58Q0 36 22 36H140C164 36 164 0 192 0H316Q340 0 340 24V216Q340 240 316 240H24Q0 240 0 216Z";
+const frontShape = "M0 22Q0 0 22 0H118C144 0 146 30 174 30H318Q340 30 340 54V148Q340 172 316 172H24Q0 172 0 148Z";
+const coverCount = 5;
+const coverIndex = (id: string) => Number.parseInt(id.slice(0, 8), 16) % coverCount;
+
+/** The clip paths that every folder card on the page refers to. */
+export function FolderShapes() {
+  return <svg className="folder-shapes" width="0" height="0" aria-hidden="true"><defs>
+    <clipPath id="folder-back" clipPathUnits="objectBoundingBox"><path d={backShape} transform={`scale(${1 / 340} ${1 / 240})`} /></clipPath>
+    <clipPath id="folder-front" clipPathUnits="objectBoundingBox"><path d={frontShape} transform={`scale(${1 / 340} ${1 / 172})`} /></clipPath>
+  </defs></svg>;
+}
+
+function tilt(event: PointerEvent<HTMLElement>) {
+  if (event.pointerType !== "mouse") return;
+  const card = event.currentTarget;
+  const { left, top, width, height } = card.getBoundingClientRect();
+  card.style.setProperty("--tilt-x", ((event.clientX - left) / width * 2 - 1).toFixed(2));
+  card.style.setProperty("--tilt-y", ((event.clientY - top) / height * 2 - 1).toFixed(2));
+}
+
+function levelOut({ currentTarget: card }: PointerEvent<HTMLElement>) {
+  card.style.removeProperty("--tilt-x");
+  card.style.removeProperty("--tilt-y");
+}
+
+export function FolderTile({ folder, titles, deckCount, folderCount, disabled, onAction, onDelete }: {
+  folder: Folder; titles: string[]; deckCount: number; folderCount: number; disabled: boolean;
   onAction: (action: FolderAction) => void; onDelete: (folder: Folder) => void;
 }) {
   const contents = [
     folderCount > 0 && `${folderCount} Ordner`,
     (deckCount > 0 || !folderCount) && `${deckCount} ${deckCount === 1 ? "Präsentation" : "Präsentationen"}`,
   ].filter(Boolean).join(" · ");
-  return <li className="folder-tile">
+  return <li className="folder-tile" data-cover={coverIndex(folder.id)} onPointerMove={tilt} onPointerLeave={levelOut}>
     <Link to={folderLink(folder.id)}>
-      <IconFolder size={24} aria-hidden="true" />
-      <span><strong title={folder.name}>{folder.name}</strong> <small>{contents}</small></span>
+      <span className="folder-body">
+        <span className="folder-back" />
+        <span className="folder-sheets" aria-hidden="true">
+          {titles.slice(0, 3).map((title, index) => <span key={index} className="folder-sheet" style={{ "--sheet": index } as CSSProperties}>{title}</span>).reverse()}
+        </span>
+        <span className="folder-front">
+          <svg viewBox="0 0 340 172" aria-hidden="true"><path d={frontShape} /></svg>
+          <span className="folder-label"><strong title={folder.name}>{folder.name}</strong> <small>{contents}</small></span>
+        </span>
+      </span>
     </Link>
     <details className="card-menu">
       <summary aria-label={`Optionen für Ordner ${folder.name}`}><IconDots size={21} aria-hidden="true" /></summary>

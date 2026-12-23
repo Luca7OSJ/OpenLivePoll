@@ -31,6 +31,7 @@ test("sorts presentations into nested folders and keeps them when a folder is de
   await expect(deck("Vorlesung 1")).toHaveCount(0);
   const moved = await (await page.request.get(`/api/decks/${saved.id}`)).json();
   expect(moved.updatedAt).toBe(saved.updatedAt);
+  await expect(folders.getByRole("listitem").filter({ hasText: "Statistik" }).locator(".folder-sheet")).toHaveText(["Vorlesung 1"]);
   if (process.env.TEST_ARTIFACTS) await page.screenshot({ path: `${process.env.TEST_ARTIFACTS}/folders.png`, fullPage: true });
 
   await folders.getByRole("link", { name: /Statistik/ }).click();
