@@ -8,8 +8,11 @@ const analyticsPort = process.env.TEST_ANALYTICS_PORT ?? "3019";
 export const analyticsBaseURL = `http://127.0.0.1:${analyticsPort}`;
 export const analyticsId = "G-TEST123456";
 
-const app = (url: string, analytics: string) => ({
-  command: "npm start",
+// The second app also offers sign-in with Google and GitHub, whose servers are replaced by a mock.
+export const providerBaseURL = analyticsBaseURL;
+
+const app = (url: string, analytics: string, providers = false) => ({
+  command: providers ? "node --import ./tests/provider-mock.mjs dist/server/index.js" : "npm start",
   url: `${url}/api/health`,
   env: {
     ...process.env,
@@ -17,6 +20,10 @@ const app = (url: string, analytics: string) => ({
     APP_URL: url,
     HOST: "127.0.0.1",
     GA_MEASUREMENT_ID: analytics,
+    GOOGLE_CLIENT_ID: providers ? "test-google" : "",
+    GOOGLE_CLIENT_SECRET: providers ? "test-google-secret" : "",
+    GITHUB_CLIENT_ID: providers ? "test-github" : "",
+    GITHUB_CLIENT_SECRET: providers ? "test-github-secret" : "",
     SMTP_PORT: smtpPort,
     SMTP_HOST: "127.0.0.1",
     SMTP_SECURE: "false",
@@ -36,6 +43,6 @@ export default defineConfig({
   webServer: [
     { command: "node tests/smtp.mjs", url: `http://127.0.0.1:${inboxPort}` },
     app(baseURL, ""),
-    app(analyticsBaseURL, analyticsId),
+    app(analyticsBaseURL, analyticsId, true),
   ],
 });

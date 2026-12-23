@@ -2,10 +2,10 @@ import { createContext, useContext, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { IconChartBar, IconAlertCircle, IconLoader2, IconTextSize, IconCursorText, IconTypography, IconBolt, IconMessages, IconAdjustmentsHorizontal, IconListNumbers, IconHash, IconChartDots3, IconChartScatter, IconKeyboard, IconPhoto, IconMapPin, IconForms, IconQrcode, IconVideo, IconLayoutColumns, IconTrophy } from "@tabler/icons-react";
 import type { SlideType } from "../shared/model";
-import { defaultAppName } from "../shared/site";
+import { defaultAppName, type SignInProvider } from "../shared/site";
 
-export interface SiteConfig { name: string; source: string; legal: string; contact: string; analytics: string }
-export const defaultSiteConfig: SiteConfig = { name: defaultAppName, source: "", legal: "", contact: "", analytics: "" };
+export interface SiteConfig { name: string; source: string; legal: string; contact: string; analytics: string; signIn: SignInProvider[] }
+export const defaultSiteConfig: SiteConfig = { name: defaultAppName, source: "", legal: "", contact: "", analytics: "", signIn: [] };
 export const SiteContext = createContext<SiteConfig>(defaultSiteConfig);
 export const useSite = () => useContext(SiteContext);
 
