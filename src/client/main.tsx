@@ -38,6 +38,7 @@ function App() {
       </Route>
       <Route element={<Protected />}>
         <Route path="decks" element={<Dashboard />} />
+        <Route path="decks/folders/:folder" element={<Dashboard />} />
         <Route path="decks/templates" element={<TemplateLibrary />} />
         <Route path="decks/:deck" element={<Editor />} />
         <Route path="decks/:deck/sessions" element={<SessionHistory />} />

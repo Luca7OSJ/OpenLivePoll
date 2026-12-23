@@ -289,8 +289,8 @@ export function resultPolicy(slide: Slide | undefined, defaultPolicy: LiveSettin
 }
 export type DeckInput = z.infer<typeof deckSchema>;
 export type DeckDraft = z.infer<typeof deckDraftSchema>;
-export interface DeckSummary { id: string; title: string; updatedAt: string; activeRoom: string | null; ready: boolean; survey?: boolean; slideCount: number; types: SlideType[] }
-export type Deck = DeckDraft & { id: string; updatedAt: string };
+export interface DeckSummary { id: string; folderId?: string; title: string; updatedAt: string; activeRoom: string | null; ready: boolean; survey?: boolean; slideCount: number; types: SlideType[] }
+export type Deck = DeckDraft & { id: string; folderId?: string; updatedAt: string };
 export type Viewer = "host" | "screen" | "guest" | "moderator";
 export const isPoll = (type?: SlideType) => type !== undefined && type !== "text" && type !== "image" && type !== "video"
   && type !== "qa" && type !== "instructions" && type !== "compare" && type !== "leaderboard";

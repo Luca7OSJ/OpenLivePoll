@@ -10,7 +10,7 @@ const cookieLifetime = 180 * 24 * 60 * 60;
 // Room codes, room and deck IDs, and access tokens stay out of analytics: only these patterns are reported.
 // Pages for participants (join, survey, live, shared results), moderators and the projector are never measured.
 const publicPages = ["/", "/login", "/register", "/forgot", "/reset"];
-const measuredPages = [...publicPages, "/decks", "/decks/templates", "/decks/:deck", "/decks/:deck/sessions", "/host/:room"];
+const measuredPages = [...publicPages, "/decks", "/decks/templates", "/decks/folders/:folder", "/decks/:deck", "/decks/:deck/sessions", "/host/:room"];
 const campaignParameters = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
 
 const analyticsWindow = window as unknown as AnalyticsWindow;

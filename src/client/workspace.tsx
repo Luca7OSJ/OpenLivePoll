@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useMatch, useNavigate, useParams } from "react-router-dom";
-import { IconArrowBackUp, IconArrowDown, IconArrowForwardUp, IconArrowLeft, IconArrowRight, IconArrowUp, IconBook, IconChevronDown, IconClipboard, IconCopy, IconPlayerPlay, IconCopyPlus, IconDots, IconEye, IconEyeOff, IconHistory, IconLayersIntersect, IconLayoutGrid, IconLogout, IconPalette, IconPlus, IconBroadcast, IconDeviceFloppy, IconSettings, IconTemplate, IconTrash, IconX } from "@tabler/icons-react";
+import { Link, useMatch, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { IconArrowBackUp, IconArrowDown, IconArrowForwardUp, IconArrowLeft, IconArrowRight, IconArrowUp, IconBook, IconChevronDown, IconClipboard, IconCopy, IconPlayerPlay, IconCopyPlus, IconDots, IconEye, IconEyeOff, IconFolderPlus, IconFolderShare, IconHistory, IconLayersIntersect, IconLayoutGrid, IconLogout, IconPalette, IconPlus, IconBroadcast, IconDeviceFloppy, IconSettings, IconTemplate, IconTrash, IconX } from "@tabler/icons-react";
 import { adjacentPresentationSlide, canCompareSlide, deckSchema, defaultSettings, isTextResponseSlide, maxDeckSlides, preferredResultGroupSource, resultGroupSources, supportsResultGroups, surveyQuizError, type ComparisonSlide, type Deck, type DeckDraft, type DeckInput, type DeckSummary, type SessionEntry, type Slide, type SlideType } from "../shared/model";
+import { folderPath, sortedFolders, type Folder } from "../shared/folders";
 import { api, authClient, message, useResource } from "./api";
 import { Brand, ErrorText, Loading, SlideIcon, slideDetails, useSite } from "./ui";
 import { DeckPreview } from "./preview";
@@ -11,6 +12,7 @@ import { SlideSequence, type SlideSelectMode } from "./slide-sequence";
 import { slideActionShortcut, type SlideAction } from "./slide-action-menu";
 import { copySlidesWithReferences, useSlideClipboard } from "./slide-clipboard";
 import { presentationTemplates } from "./templates";
+import { closeMenu, FolderDialog, FolderTile, FolderTrail, folderLink, type FolderAction } from "./folders";
 import { SpeakerNotesEditor } from "./speaker-notes";
 import { DesignSettings } from "./design-settings";
 import { LiveSettingsPanel } from "./live-settings-panel";
@@ -84,19 +86,44 @@ function Workspace({ children, editor = false }: { children: ReactNode; editor?:
 }
 
 export function Dashboard() {
-  const { data, error } = useResource<DeckSummary[]>("/decks");
+  const { folder: folderId } = useParams();
+  const [revision, setRevision] = useState(0);
+  const { data, error } = useResource<DeckSummary[]>("/decks", revision);
+  const { data: folders, error: folderError } = useResource<Folder[]>("/folders", revision);
+  const [folderAction, setFolderAction] = useState<FolderAction>();
+  const [notice, setNotice] = useState<{ text: string; folderId?: string }>();
   const [removed, setRemoved] = useState<string[]>([]);
   const [actionError, setActionError] = useState("");
   const [pending, setPending] = useState("");
   const navigate = useNavigate();
-  const decks = data?.filter(({ id }) => !removed.includes(id));
+  const allDecks = data?.filter(({ id }) => !removed.includes(id));
+  const trail = folders ? folderPath(folders, folderId) : [];
+  const current = trail.at(-1);
+  const missing = Boolean(folders && folderId && !current);
+  const decks = folders && allDecks?.filter((deck) => deck.folderId === folderId);
+  const subfolders = folders ? sortedFolders(folders, folderId ?? null) : [];
+  const newDeck = folderId ? `/decks/new?folder=${folderId}` : "/decks/new";
+
+  async function deleteFolder(folder: Folder) {
+    const target = folders?.find(({ id }) => id === folder.parentId)?.name ?? "Meine Präsentationen";
+    if (!window.confirm(`Ordner „${folder.name}“ löschen? Der Inhalt bleibt erhalten und liegt danach unter „${target}“.`)) return;
+    setPending(folder.id);
+    setActionError("");
+    setNotice(undefined);
+    try {
+      await api(`/folders/${folder.id}`, "DELETE");
+      setNotice({ text: `Ordner „${folder.name}“ gelöscht.`, folderId });
+      setRevision((value) => value + 1);
+    } catch (failure) { setActionError(message(failure)); }
+    finally { setPending(""); }
+  }
 
   async function action(kind: "example" | "delete" | "start", deck?: DeckSummary) {
     setPending(deck?.id ?? "example");
     setActionError("");
     try {
       if (kind === "example") {
-        const saved = await api<Deck>("/decks", "POST", example);
+        const saved = await api<Deck>("/decks", "POST", { ...example, folderId });
         navigate(`/decks/${saved.id}`);
       } else if (deck && kind === "delete") {
         if (!window.confirm(`„${deck.title.trim() || untitled}“ und die zugehörigen Sitzungen löschen?`)) return;
@@ -113,18 +140,36 @@ export function Dashboard() {
   }
 
   return <Workspace>
+    {folderId && <FolderTrail path={trail.slice(0, -1)} />}
     <div className="page-heading">
-      <div><h1>Meine Präsentationen</h1><p>Erstelle Folien und starte eine interaktive Sitzung.</p></div>
-      <Link to="/decks/new" className="button primary"><IconPlus size={19} aria-hidden="true" /> Neue Präsentation</Link>
+      {folderId ? <h1>{current?.name ?? (missing ? "Ordner nicht gefunden" : "Ordner")}</h1>
+        : <div><h1>Meine Präsentationen</h1><p>Erstelle Folien und starte eine interaktive Sitzung.</p></div>}
+      {!missing && <div className="actions">
+        <button type="button" className="button outline" disabled={!folders} onClick={() => setFolderAction({ kind: "create", parentId: folderId ?? null })}>
+          <IconFolderPlus size={18} aria-hidden="true" /> Neuer Ordner</button>
+        <Link to={newDeck} className="button primary"><IconPlus size={19} aria-hidden="true" /> Neue Präsentation</Link>
+      </div>}
     </div>
-    <ErrorText>{error || actionError}</ErrorText>
-    {!decks && !error && <Loading />}
-    {decks?.length === 0 && <div className="empty-panel">
+    <ErrorText>{error || folderError || actionError}</ErrorText>
+    {notice && notice.folderId === folderId && <p className="feedback success" role="status">{notice.text}</p>}
+    {!decks && !error && !folderError && <Loading />}
+    {missing && <Link to="/decks" className="button outline">Zu meinen Präsentationen</Link>}
+    {folders && allDecks && subfolders.length > 0 && <ul className="folder-grid" aria-label="Ordner">
+      {subfolders.map((folder) => <FolderTile key={folder.id} folder={folder} disabled={Boolean(pending)}
+        deckCount={allDecks.filter((deck) => deck.folderId === folder.id).length}
+        folderCount={folders.filter(({ parentId }) => parentId === folder.id).length}
+        onAction={setFolderAction} onDelete={(entry) => void deleteFolder(entry)} />)}
+    </ul>}
+    {decks?.length === 0 && folderId && !missing && subfolders.length === 0 && <div className="empty-panel">
+      <h2>Dieser Ordner ist leer</h2>
+      <p>Erstelle hier eine Präsentation oder verschiebe eine vorhandene über ihr Drei-Punkte-Menü hierher.</p>
+    </div>}
+    {decks?.length === 0 && !folderId && subfolders.length === 0 && <div className="empty-panel">
       <IconLayersIntersect className="empty-icon" size={28} aria-hidden="true" />
       <h2>Deine erste Präsentation</h2>
       <p>Beginne mit eigenen Folien oder öffne den Beispiel-Workshop mit Abstimmung, Wortwolke und Quiz.</p>
       <div className="actions">
-        <Link to="/decks/new" className="button primary"><IconPlus size={17} aria-hidden="true" /> Präsentation erstellen</Link>
+        <Link to={newDeck} className="button primary"><IconPlus size={17} aria-hidden="true" /> Präsentation erstellen</Link>
         <button className="button outline" disabled={Boolean(pending)} onClick={() => void action("example")}><IconCopyPlus size={16} aria-hidden="true" /> Beispiel erstellen</button>
       </div>
     </div>}
@@ -145,8 +190,14 @@ export function Dashboard() {
               </div>
               <details className="card-menu">
                 <summary aria-label={`Optionen für ${title}`}><IconDots size={21} aria-hidden="true" /></summary>
-                <div className="menu-popover"><button className="danger-text" disabled={Boolean(pending)} onClick={() => void action("delete", deck)}>
-                  <IconTrash size={15} aria-hidden="true" /> Löschen</button></div>
+                <div className="menu-popover">
+                  <button type="button" disabled={Boolean(pending)} onClick={(event) => {
+                    closeMenu(event.currentTarget);
+                    setFolderAction({ kind: "move-deck", id: deck.id, title, folderId: deck.folderId ?? null });
+                  }}><IconFolderShare size={15} aria-hidden="true" /> Verschieben</button>
+                  <button className="danger-text" disabled={Boolean(pending)} onClick={() => void action("delete", deck)}>
+                    <IconTrash size={15} aria-hidden="true" /> Löschen</button>
+                </div>
               </details>
             </div>
             {deck.ready || deck.activeRoom
@@ -160,6 +211,8 @@ export function Dashboard() {
         <span><IconCopyPlus size={22} aria-hidden="true" /> Beispiel erstellen</span><IconArrowRight size={19} aria-hidden="true" />
       </button>
     </div>}
+    {folderAction && folders && <FolderDialog action={folderAction} folders={folders} close={() => setFolderAction(undefined)}
+      done={(text) => { setActionError(""); setNotice({ text, folderId }); setRevision((value) => value + 1); }} />}
   </Workspace>;
 }
 
@@ -211,6 +264,7 @@ export function TemplateLibrary() {
 
 export function Editor() {
   const { deck = "new" } = useParams();
+  const [query] = useSearchParams();
   const [created, setCreated] = useState<{ deck: Deck; editorKey: string }>();
   const navigate = useNavigate();
   const adopted = created?.deck.id === deck ? created : undefined;
@@ -219,6 +273,7 @@ export function Editor() {
   const editorKey = adopted?.editorKey ?? deck;
   const initial = deck === "new" ? { title: "", slides: [] } : saved;
   if (initial) return <EditDeck key={editorKey} initial={initial} id={saved?.id} version={saved?.updatedAt}
+    folderId={saved ? saved.folderId : query.get("folder") ?? undefined}
     onCreated={(createdDeck) => {
       // Changing the URL after the first save keeps the same editor and focused input.
       setCreated({ deck: createdDeck, editorKey });
@@ -260,14 +315,14 @@ function presentationProblems(draft: DeckDraft, issues: readonly { path: readonl
   return [...problems.values()];
 }
 
-function EditDeck({ initial, id, version, onCreated }: {
-  initial: DeckDraft; id?: string; version?: string; onCreated: (saved: Deck) => void;
+function EditDeck({ initial, id, folderId, version, onCreated }: {
+  initial: DeckDraft; id?: string; folderId?: string; version?: string; onCreated: (saved: Deck) => void;
 }) {
   const login = authClient.useSession();
   const clipboard = useSlideClipboard(login.data?.user.id);
   const { editing, edit, change, finishTextEdit, restore, canUndo, canRedo,
     savedId, savedVersionId, dirty, saving, issue, persist, inFlight } = useEditorDraft({
-    initial, id, version, account: login.data?.user.id ?? "local", onCreated,
+    initial, id, folderId, version, account: login.data?.user.id ?? "local", onCreated,
   });
   const [preview, setPreview] = useState(false);
   const [overview, setOverview] = useState(false);
@@ -747,7 +802,7 @@ function EditDeck({ initial, id, version, onCreated }: {
 
   return <Workspace editor>
     <div className="editor-links">
-      <Link to="/decks" className="back-link"><IconArrowLeft size={17} aria-hidden="true" /> Präsentationen</Link>
+      <Link to={folderLink(folderId)} className="back-link"><IconArrowLeft size={17} aria-hidden="true" /> Präsentationen</Link>
       <div className="actions editor-link-actions">
         <div className="editor-history" role="group" aria-label="Bearbeitungsverlauf">
           <button className="icon-button" type="button" disabled={pending || !canUndo}

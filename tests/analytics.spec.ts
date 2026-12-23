@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { analyticsBaseURL, analyticsId } from "../playwright.config";
+import { signIn } from "./sign-in";
 
 test.use({ baseURL: analyticsBaseURL });
 
@@ -98,6 +99,17 @@ test("participant pages neither ask for consent nor report views", async ({ page
   await page.getByRole("button", { name: "Cookie-Einstellungen" }).click();
   await page.getByRole("button", { name: "Ablehnen" }).click();
   expect((await page.context().cookies()).filter(({ name }) => name.startsWith("_ga"))).toEqual([]);
+});
+
+test("folder pages are reported without the folder ID", async ({ page }) => {
+  await interceptGoogle(page);
+  await signIn(page);
+  const { id } = await (await page.request.post("/api/folders", { data: { name: "Vertraulich" } })).json();
+  await page.evaluate(() => localStorage.setItem("openlivepoll:analytics-consent", "granted"));
+  await page.goto(`/decks/folders/${id}`);
+  await expect(page.getByRole("heading", { name: "Vertraulich" })).toBeVisible();
+  await expect.poll(() => pageViews(page)).toEqual(["/decks/folders/:folder"]);
+  expect(JSON.stringify(await commands(page))).not.toMatch(new RegExp(`${id}|Vertraulich`, "u"));
 });
 
 test("a deployment without a measurement ID shows no consent controls", async ({ browser }) => {
