@@ -31,16 +31,28 @@ function subscribe(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
-function choose(id: string, next: Choice) {
-  try { localStorage.setItem(storageKey, next); } catch { /* The choice then applies until the page is reloaded. */ }
+function applyChoice(next: Choice | undefined) {
   choice = next;
-  settingsOpen = false;
-  if (next === "denied") {
-    analyticsWindow[`ga-disable-${id}`] = true;
-    for (const name of ["_ga", `_ga_${id.replace(/^G-/u, "")}`]) document.cookie = `${name}=; Max-Age=0; Path=/`;
+  if (next !== "granted") {
+    if (loadedId) analyticsWindow[`ga-disable-${loadedId}`] = true;
+    for (const cookie of document.cookie.split("; ")) {
+      const [name] = cookie.split("=");
+      if (/^_ga(?:_|$)/u.test(name)) document.cookie = `${name}=; Max-Age=0; Path=/`;
+    }
   }
   listeners.forEach((listener) => listener());
 }
+
+function choose(next: Choice) {
+  try { localStorage.setItem(storageKey, next); } catch { /* The choice then applies until the page is reloaded. */ }
+  settingsOpen = false;
+  applyChoice(next);
+}
+
+// A choice made in one tab also applies to the other open tabs. The key is null when the storage is cleared.
+window.addEventListener("storage", ({ key }) => {
+  if (key === storageKey || key === null) applyChoice(readChoice());
+});
 
 function openSettings() {
   settingsOpen = true;
@@ -119,8 +131,8 @@ export function AnalyticsConsent() {
       </p>
     </div>
     <div className="actions">
-      <button type="button" className="button outline" onClick={() => choose(analytics, "denied")}>Ablehnen</button>
-      <button type="button" className="button outline" onClick={() => choose(analytics, "granted")}>Zustimmen</button>
+      <button type="button" className="button outline" onClick={() => choose("denied")}>Ablehnen</button>
+      <button type="button" className="button outline" onClick={() => choose("granted")}>Zustimmen</button>
     </div>
   </section>;
 }

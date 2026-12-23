@@ -55,6 +55,22 @@ test("Google Analytics loads only after consent and stops when it is withdrawn",
   expect(await pageViews(page)).toEqual(["/?utm_source=flyer"]);
 });
 
+test("withdrawing consent stops measurement in every open tab", async ({ page, context }) => {
+  const other = await context.newPage();
+  for (const tab of [page, other]) await interceptGoogle(tab);
+  await page.goto("/");
+  await other.goto("/");
+  await page.getByRole("button", { name: "Zustimmen" }).click();
+  await expect.poll(() => pageViews(other)).toEqual(["/"]);
+
+  await page.getByRole("button", { name: "Cookie-Einstellungen" }).click();
+  await page.getByRole("button", { name: "Ablehnen" }).click();
+  await expect.poll(() => other.evaluate((id) => Reflect.get(window, `ga-disable-${id}`), analyticsId)).toBe(true);
+  await other.getByRole("link", { name: "Host-Bereich" }).click();
+  await expect(other).toHaveURL(/\/login$/u);
+  expect(await pageViews(other)).toEqual(["/"]);
+});
+
 test("participant pages neither ask for consent nor report views", async ({ page }) => {
   const requests = await interceptGoogle(page);
   await page.goto("/join/ABC123");
@@ -73,6 +89,11 @@ test("participant pages neither ask for consent nor report views", async ({ page
   await page.goto("/join/ABC123");
   await expect(page.getByLabel("Raumcode")).toBeVisible();
   expect(requests).toEqual([]);
+
+  await page.context().addCookies([{ name: "_ga", value: "test", url: analyticsBaseURL }]);
+  await page.getByRole("button", { name: "Cookie-Einstellungen" }).click();
+  await page.getByRole("button", { name: "Ablehnen" }).click();
+  expect((await page.context().cookies()).filter(({ name }) => name.startsWith("_ga"))).toEqual([]);
 });
 
 test("a deployment without a measurement ID shows no consent controls", async ({ browser }) => {
