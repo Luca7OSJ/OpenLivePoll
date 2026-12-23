@@ -5633,12 +5633,11 @@ test("hands a completed survey to another person on the same device without merg
     expect((await state()).surveyNavigation.needsAnswer).toBe(true);
 
     await page.getByRole("button", { name: "Erste Folie öffnen" }).click();
-    const recorded = await (await page.request.get(`${room}/state?view=host`)).json();
-    expect(recorded.participantCount).toBe(3);
-    expect(recorded.results.options).toEqual([1, 1]);
+    const hostState = async () => (await page.request.get(`${room}/state?view=host`)).json();
+    await expect.poll(async () => (await hostState()).results?.options).toEqual([1, 1]);
+    expect((await hostState()).participantCount).toBe(3);
     await page.getByRole("button", { name: "Nächste Folie", exact: true }).click();
-    const words = await (await page.request.get(`${room}/state?view=host`)).json();
-    expect(words.moderation.map(({ body }: { body: string }) => body)).toEqual(["Neugier"]);
+    await expect.poll(async () => (await hostState()).moderation?.map(({ body }: { body: string }) => body)).toEqual(["Neugier"]);
   } finally { await device.close(); }
 });
 

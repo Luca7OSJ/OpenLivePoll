@@ -14,6 +14,7 @@ import { config } from "./config";
 import { db, pool } from "./db";
 import { deckRoutes } from "./decks";
 import { closeStreams, subscribe } from "./events";
+import { folderRoutes } from "./folders";
 import { handleError, hostId, HttpError, readId } from "./http";
 import { sendImage, uploadImage, uploadImageBatch } from "./images";
 import { updateLiveQuestionText } from "./live-question-text";
@@ -65,6 +66,7 @@ app.post("/api/auth/sign-in/email", limit(60, 60000));
 app.all("/api/auth/*splat", toNodeHandler(auth));
 app.use(cookieParser());
 app.use("/api/decks", deckRoutes);
+app.use("/api/folders", folderRoutes);
 app.use(express.json({ limit: "256kb" }));
 
 app.get("/api/health", async (_req, res) => {

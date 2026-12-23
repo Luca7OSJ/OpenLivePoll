@@ -38,8 +38,8 @@ function writeDraft(key: string, value: Stored | null) {
   }
 }
 
-export function useEditorDraft({ initial, id, version, account, onCreated }: {
-  initial: DeckDraft; id?: string; version?: string; account: string; onCreated: (saved: Deck) => void;
+export function useEditorDraft({ initial, id, folderId, version, account, onCreated }: {
+  initial: DeckDraft; id?: string; folderId?: string; version?: string; account: string; onCreated: (saved: Deck) => void;
 }) {
   const keyFor = (id?: string) => `editor-draft:${account}:${id ?? "new"}`;
   const [restored] = useState(() => {
@@ -143,7 +143,7 @@ export function useEditorDraft({ initial, id, version, account, onCreated }: {
     const action = api<Deck>(destination ? `/decks/${destination}` : "/decks", destination ? "PUT" : "POST", {
       ...snapshot,
       allowIncomplete: true,
-      ...(destination ? { expectedUpdatedAt: previous.version } : { creationId: requestId }),
+      ...(destination ? { expectedUpdatedAt: previous.version } : { creationId: requestId, folderId }),
     }).then((deck) => {
       const current = { id: deck.id, version: deck.updatedAt, draft: snapshot };
       server.current = current;

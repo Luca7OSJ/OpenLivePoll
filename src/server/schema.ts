@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, customType, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, boolean, check, customType, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { DeckDraft, DeckInput, NumericAnswer, QuestionStatus, SlideState, TextStatus } from "../shared/model";
 import type { ReactionKind } from "../shared/reactions";
 
@@ -53,12 +53,21 @@ export const verification = pgTable("verification", {
   updatedAt: updated(),
 }, (table) => [index("auth_verifications_identifier").on(table.identifier)]);
 
+export const folders = pgTable("folders", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  ownerId: text("owner_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  parentId: uuid("parent_id").references((): AnyPgColumn => folders.id, { onDelete: "set null" }),
+  name: text("name").notNull(),
+  createdAt: created(),
+}, (table) => [index("folders_owner").on(table.ownerId), index("folders_parent").on(table.parentId)]);
+
 export const decks = pgTable("decks", {
   id: uuid("id").defaultRandom().primaryKey(),
   ownerId: text("owner_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  folderId: uuid("folder_id").references(() => folders.id, { onDelete: "set null" }),
   content: jsonb("content").$type<DeckDraft>().notNull(),
   updatedAt: updated(),
-}, (table) => [index("decks_owner").on(table.ownerId)]);
+}, (table) => [index("decks_owner").on(table.ownerId), index("decks_folder").on(table.folderId)]);
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 

@@ -4,14 +4,16 @@ import { z } from "zod";
 import { deckDraftSchema, deckSchema } from "../shared/model";
 import { db } from "./db";
 import { notify } from "./events";
+import { assertOwnedFolder, ownsFolder } from "./folders";
 import { hostId, HttpError, readId } from "./http";
 import { assertOwnedImages } from "./images";
 import { decks, participants, rooms, user } from "./schema";
 
 export const deckRoutes = Router();
 const draftWrite = z.object({ allowIncomplete: z.boolean().optional() });
-const createDeckRequest = draftWrite.extend({ creationId: z.uuid().optional() });
+const createDeckRequest = draftWrite.extend({ creationId: z.uuid().optional(), folderId: z.uuid().nullish().catch(null) });
 const updateDeckRequest = draftWrite.extend({ expectedUpdatedAt: z.iso.datetime().optional() });
+const moveDeckRequest = z.object({ folderId: z.uuid().nullable() });
 const updateConflict = "Diese Präsentation wurde in einem anderen Tab geändert. Dein Entwurf ist weiterhin hier verfügbar.";
 const parseDeck = json({ limit: "3mb" });
 const authorizeWrite: RequestHandler = async (req, res, next) => {
@@ -19,14 +21,18 @@ const authorizeWrite: RequestHandler = async (req, res, next) => {
   next();
 };
 
+function deckResponse({ id, content, folderId, updatedAt }: typeof decks.$inferSelect) {
+  return { ...content, id, folderId: folderId ?? undefined, updatedAt };
+}
+
 deckRoutes.get("/", async (req, res) => {
   const ownerId = await hostId(req);
-  const items = await db.select({ id: decks.id, content: decks.content, updatedAt: decks.updatedAt, activeRoom: rooms.id })
+  const items = await db.select({ id: decks.id, folderId: decks.folderId, content: decks.content, updatedAt: decks.updatedAt, activeRoom: rooms.id })
     .from(decks)
     .leftJoin(rooms, and(eq(rooms.deckId, decks.id), isNull(rooms.endedAt), or(isNull(rooms.expiresAt), gt(rooms.expiresAt, new Date()))))
     .where(eq(decks.ownerId, ownerId)).orderBy(desc(decks.updatedAt));
-  res.json(items.map(({ content, ...item }) => ({
-    ...item, title: content.title, ready: deckSchema.safeParse(content).success, survey: content.settings?.pace === "survey" || undefined,
+  res.json(items.map(({ content, folderId, ...item }) => ({
+    ...item, folderId: folderId ?? undefined, title: content.title, ready: deckSchema.safeParse(content).success, survey: content.settings?.pace === "survey" || undefined,
     slideCount: content.slides.length, types: [...new Set(content.slides.map(({ type }) => type))],
   })));
 });
@@ -49,12 +55,12 @@ deckRoutes.get("/:deck", async (req, res) => {
   const id = readId(req.params.deck);
   const [deck] = await db.select().from(decks).where(and(eq(decks.ownerId, ownerId), eq(decks.id, id)));
   if (!deck) throw new HttpError(404, "Die Präsentation wurde nicht gefunden.");
-  res.json({ ...deck.content, id, updatedAt: deck.updatedAt });
+  res.json(deckResponse(deck));
 });
 
 deckRoutes.post("/", authorizeWrite, parseDeck, async (req, res) => {
   const ownerId: string = res.locals.deckOwner;
-  const { creationId, allowIncomplete } = createDeckRequest.parse(req.body);
+  const { creationId, folderId, allowIncomplete } = createDeckRequest.parse(req.body);
   const content = (allowIncomplete ? deckDraftSchema : deckSchema).parse(req.body);
   const { deck, created } = await db.transaction(async (tx) => {
     await tx.select({ id: user.id }).from(user).where(eq(user.id, ownerId)).for("update");
@@ -71,10 +77,12 @@ deckRoutes.post("/", authorizeWrite, parseDeck, async (req, res) => {
     }
     const [{ total }] = await tx.select({ total: count() }).from(decks).where(eq(decks.ownerId, ownerId));
     if (total >= 100) throw new HttpError(409, "Du hast die Grenze von 100 Präsentationen erreicht.");
-    const [saved] = await tx.insert(decks).values({ id: creationId, ownerId, content }).returning();
+    // Keep the work at the top level when its folder was deleted while the editor was open.
+    const folder = folderId && await ownsFolder(tx, ownerId, folderId) ? folderId : null;
+    const [saved] = await tx.insert(decks).values({ id: creationId, ownerId, folderId: folder, content }).returning();
     return { deck: saved, created: true };
   });
-  res.status(created ? 201 : 200).json({ ...deck.content, id: deck.id, updatedAt: deck.updatedAt });
+  res.status(created ? 201 : 200).json(deckResponse(deck));
 });
 
 deckRoutes.put("/:deck", authorizeWrite, parseDeck, async (req, res) => {
@@ -101,7 +109,21 @@ deckRoutes.put("/:deck", authorizeWrite, parseDeck, async (req, res) => {
     if (!existing.matches) throw new HttpError(412, updateConflict);
     return existing.deck;
   });
-  res.json({ ...deck.content, id: deck.id, updatedAt: deck.updatedAt });
+  res.json(deckResponse(deck));
+});
+
+deckRoutes.patch("/:deck/folder", authorizeWrite, json({ limit: "16kb" }), async (req, res) => {
+  const ownerId: string = res.locals.deckOwner;
+  const id = readId(req.params.deck);
+  const { folderId } = moveDeckRequest.parse(req.body);
+  await db.transaction(async (tx) => {
+    await tx.select({ id: user.id }).from(user).where(eq(user.id, ownerId)).for("update");
+    await assertOwnedFolder(tx, ownerId, folderId);
+    // The content version stays the same, so an open editor can keep saving.
+    const moved = await tx.update(decks).set({ folderId }).where(and(eq(decks.ownerId, ownerId), eq(decks.id, id))).returning({ id: decks.id });
+    if (!moved.length) throw new HttpError(404, "Die Präsentation wurde nicht gefunden.");
+  });
+  res.sendStatus(204);
 });
 
 deckRoutes.delete("/:deck", async (req, res) => {
