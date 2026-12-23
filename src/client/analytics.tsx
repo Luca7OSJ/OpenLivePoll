@@ -37,7 +37,9 @@ function applyChoice(next: Choice | undefined) {
     if (loadedId) analyticsWindow[`ga-disable-${loadedId}`] = true;
     for (const cookie of document.cookie.split("; ")) {
       const [name] = cookie.split("=");
-      if (/^_ga(?:_|$)/u.test(name)) document.cookie = `${name}=; Max-Age=0; Path=/`;
+      if (!/^_ga(?:_|$)/u.test(name)) continue;
+      document.cookie = `${name}=; Max-Age=0; Path=/`;
+      document.cookie = `${name}=; Max-Age=0; Path=/; Domain=${window.location.hostname}`;
     }
   }
   listeners.forEach((listener) => listener());
@@ -82,11 +84,14 @@ function reportPage(id: string, pattern: string) {
     gtag("consent", "default", {
       analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied",
     });
-    gtag("js", new Date());
-    gtag("config", id, {
+    // Google's script configures the ID by itself when it loads and ignores the parameters of a later "config".
+    // Only values that are already "set" keep it from sending a page view of its own with the full address.
+    gtag("set", {
       ...page, send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false,
       cookie_domain: "none", cookie_expires: cookieLifetime,
     });
+    gtag("js", new Date());
+    gtag("config", id);
     const script = document.createElement("script");
     script.async = true;
     script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;

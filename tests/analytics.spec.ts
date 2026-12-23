@@ -43,6 +43,10 @@ test("Google Analytics loads only after consent and stops when it is withdrawn",
   expect((await commands(page))[0]).toEqual(["consent", "default", {
     analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied",
   }]);
+  // Google's script only honours values that are set before "config"; otherwise it reports the full address itself.
+  const queued = await commands(page);
+  expect(queued.map(([command]) => command)).toEqual(["consent", "set", "js", "config", "set", "event"]);
+  expect(queued[1][1]).toMatchObject({ page_location: `${analyticsBaseURL}/?utm_source=flyer`, send_page_view: false, cookie_domain: "none" });
   expect(await pageViews(page)).toEqual(["/?utm_source=flyer"]);
 
   await page.context().addCookies([{ name: "_ga", value: "test", url: analyticsBaseURL }]);
