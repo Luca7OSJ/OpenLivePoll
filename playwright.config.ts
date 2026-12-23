@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { testAuthSecret } from "./tests/auth-secret";
 
 const baseURL = process.env.TEST_BASE_URL ?? "http://127.0.0.1:3018";
 const smtpPort = process.env.TEST_SMTP_PORT ?? "11025";
@@ -22,7 +23,7 @@ const app = (url: string, analytics: string) => ({
     SMTP_REQUIRE_TLS: "false",
     SMTP_USER: "",
     SMTP_PASSWORD: "",
-    BETTER_AUTH_SECRET: "automated-tests-local-only-secret-3d8b260e6",
+    BETTER_AUTH_SECRET: testAuthSecret,
   },
 });
 
