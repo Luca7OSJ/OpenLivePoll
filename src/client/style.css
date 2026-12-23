@@ -56,6 +56,16 @@ svg { flex: 0 0 auto; vertical-align: middle; }
 .site-footer { margin-top: auto; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: .8rem; background: var(--card); }
 .site-footer > div { column-gap: 1rem; }
 .site-footer a:not(.brand) { display: inline-flex; align-items: center; gap: .4rem; color: var(--muted-foreground); }
+.footer-button { padding: 0; border: 0; background: none; color: var(--muted-foreground); }
+.footer-button:hover { text-decoration: underline; }
+.consent-banner {
+  position: sticky; z-index: 10; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 1rem 2rem;
+  padding: 1rem max(5vw, calc((100% - 1200px) / 2)); border-top: 1px solid var(--border); background: var(--card); box-shadow: var(--shadow);
+}
+.consent-banner h2 { margin: 0 0 .3rem; font-size: 1rem; }
+.consent-banner p { margin: 0; max-width: 75ch; color: var(--muted-foreground); font-size: .85rem; }
+.consent-banner .actions { flex-shrink: 0; margin: 0; }
+@media (max-width: 760px) { .consent-banner { flex-direction: column; align-items: stretch; } .consent-banner .actions > .button { flex: 1; } }
 .home { width: min(1200px, 90%); margin: 0 auto; padding: clamp(2.5rem, 6vw, 6rem) 0 3.8rem; }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.03fr); gap: clamp(2.5rem, 5vw, 5.75rem); align-items: center; }
 .hero h1 { margin: 0 0 1.15rem; font-size: clamp(2.75rem, 5.35vw, 5.4rem); line-height: 1.02; letter-spacing: -.045em; font-weight: 770; }

@@ -29,9 +29,14 @@ import { changeResultShare, getPrintReport, getResultShare, getSharedImage, getS
 const app = express();
 app.disable("x-powered-by");
 if (config.TRUST_PROXY) app.set("trust proxy", 1);
+// https://developers.google.com/tag-platform/security/guides/csp
+const analyticsSources = config.GA_MEASUREMENT_ID
+  ? ["https://*.googletagmanager.com", "https://*.google-analytics.com", "https://*.analytics.google.com"] : [];
 app.use(helmet({
   contentSecurityPolicy: { directives: {
-    imgSrc: ["'self'", "data:"],
+    scriptSrc: ["'self'", ...analyticsSources.slice(0, 1)],
+    connectSrc: ["'self'", ...analyticsSources],
+    imgSrc: ["'self'", "data:", ...analyticsSources],
     frameSrc: ["'self'", ...videoFrameSources],
     styleSrcAttr: ["'unsafe-inline'"],
     upgradeInsecureRequests: config.secureCookies ? [] : null,
@@ -77,6 +82,7 @@ app.get("/api/config", (_req, res) => {
     source: config.APP_SOURCE_URL,
     legal: config.APP_LEGAL_URL,
     contact: config.APP_CONTACT_EMAIL,
+    analytics: config.GA_MEASUREMENT_ID,
   });
 });
 
@@ -278,6 +284,8 @@ app.post("/api/live/:room/questions/:question/votes", limit(3000, 60000), async 
 });
 
 app.use("/api", (_req, res) => res.status(404).json({ error: "Diese Seite wurde nicht gefunden." }));
+// Operator-specific imprint and privacy page. It is mounted at runtime and kept out of the repository.
+app.use("/legal", express.static(path.resolve("legal"), { maxAge: 0 }));
 const client = path.resolve("dist/client");
 // Webmail pages load the logo from another origin.
 app.get("/mail-logo.png", (_req, res) => {

@@ -10,3 +10,5 @@ playwright-report
 **/.env
 **/.env.*
 deploy/operator.local.md
+legal
+deploy/legal
