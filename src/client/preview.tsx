@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { IconArrowLeft, IconArrowRight, IconCheck, IconDeviceMobile, IconPencil, IconPresentation } from "@tabler/icons-react";
-import { adjacentPresentationSlide, answerEntryLimit, audienceSlide, comparisonSource, comparisonSourceError, configuredAnswerSeconds, defaultSettings, isCorrectQuizAnswer, isPoll, isQuiz, isRequiredSurveyQuestion, resultPolicy, showsResults, slideSchema, supportsDeviceResults, type AnswerValue, type ComparisonResult, type DeckDraft, type LiveState, type Question, type Slide } from "../shared/model";
+import { adjacentPresentationSlide, answerEntryLimit, audienceSlide, comparisonSource, comparisonSourceError, configuredAnswerSeconds, defaultSettings, isCorrectQuizAnswer, isPoll, isQuiz, isRequiredSurveyQuestion, maxQuizPoints, resultPolicy, showsResults, slideSchema, supportsDeviceResults, type AnswerValue, type ComparisonResult, type DeckDraft, type LiveState, type Question, type Slide } from "../shared/model";
 import { ComparisonAudienceNote, Countdown, GuestAnswer, GuestResults, ResultComparison, Results, SurveyNavigation } from "./live";
 import { GuestQuestions, ModerationQueue, Spotlight, type RoomAction } from "./live-questions";
 import { SlideIcon, slideDetails } from "./ui";
@@ -183,7 +183,7 @@ export function DeckPreview({ deck, start, back }: {
       submitted: answer !== undefined, ownPin, questions, spotlight, automaticSpotlight: slide.type === "qa",
       openAnswerCount: slide.type === "open" ? previewContributions(answer).length : undefined,
       ownCloudWords: slide.type === "cloud" && answerEntryLimit(slide) > 1 ? previewContributions(answer) : undefined,
-      answerCorrect: revealed ? answerCorrect : undefined,
+      answerCorrect: revealed ? answerCorrect : undefined, answerPoints: revealed && answerCorrect ? maxQuizPoints : undefined,
       results,
       questionsOpen: settings.questions === "always" || (settings.questions === "slides" && slide.type === "qa"),
       moderateQuestions: settings.moderateQuestions,
@@ -220,7 +220,7 @@ export function DeckPreview({ deck, start, back }: {
           {slide.type === "text" && <p className="slide-body">{slide.body}</p>}
           {slide.type === "video" && <SlideVideo key={index} videoUrl={slide.videoUrl} title={slide.title} />}
           {slide.type === "instructions" && <InvitationDetails />}
-          {slide.type === "leaderboard" && <QuizLeaderboard entries={leaderboard} />}
+          {slide.type === "leaderboard" && <QuizLeaderboard key={`${index}:${showExample}`} entries={leaderboard} animate />}
           {slide.type === "qa" && !spotlight && <p>Freigegebene Fragen erscheinen hier.</p>}
           {slide.type === "compare" && (policy === "private" ? <p className="stage-note">Die Ergebnisse sind nur für den Host sichtbar.</p>
             : <ResultComparison comparison={comparison} design={settings.design} />)}
@@ -256,7 +256,7 @@ export function DeckPreview({ deck, start, back }: {
             {slide.type === "video" && (settings.pace === "survey"
               ? <SlideVideo key={index} videoUrl={slide.videoUrl} title={slide.title} /> : <VideoAudienceNote />)}
             {slide.type === "instructions" && <p>Du bist schon dabei.</p>}
-            {slide.type === "leaderboard" && <QuizLeaderboard entries={leaderboard} />}
+            {slide.type === "leaderboard" && <QuizLeaderboard key={`${index}:${showExample}`} entries={leaderboard} animate />}
             {slide.type === "compare" && <ComparisonAudienceNote />}
             {ballot?.phase === "voting" && <ResponseBallot key={index} voting={ballot} pending={false}
               save={async (_previous, allocation) => { saveResponseAllocation(allocation); return true; }} />}

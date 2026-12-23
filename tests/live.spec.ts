@@ -194,8 +194,7 @@ test("a host runs a workshop with two guests and a projector", async ({ page, br
     await expect(first.getByRole("heading", { name: /sammelt kurze Begriffe/ })).toBeVisible();
     const beforeReveal = await (await first.request.get(`${room}/state`)).json();
     expect(beforeReveal.slide).not.toHaveProperty("correctIndex");
-    await expect(first.getByText("Die Quizfrage startet gleich.")).toBeVisible();
-    await page.getByRole("button", { name: "Quizfrage starten" }).click();
+    await expect(first.getByRole("timer")).toBeVisible();
     await first.getByRole("radio", { name: "Wortwolke" }).check();
     await first.getByRole("button", { name: "Antwort senden" }).click();
     await expect(first.getByText("Antwort gespeichert")).toBeVisible();
@@ -214,7 +213,7 @@ test("a host runs a workshop with two guests and a projector", async ({ page, br
     page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: "Sitzung beenden" }).click();
     await expect(screen.getByRole("heading", { name: "Quiz-Rangliste" })).toBeVisible();
-    await expect(screen.getByText("1 Punkt", { exact: true })).toBeVisible();
+    await expect(screen.getByRole("list", { name: "Quizplatzierungen" })).toContainText(/(?:[5-9]\d\d|1\.000) Punkte/u);
     await expect(second.getByRole("heading", { name: "Sitzung beendet" })).toBeVisible();
     expect((await second.request.post("/api/live/join", { data: { code } })).status()).toBe(404);
     await page.getByRole("link", { name: "Sitzungsverlauf", exact: true }).click();
@@ -490,10 +489,6 @@ test("controls a full-screen projector without exposing private host content", a
     await body.press("i");
     await expect(screen.getByRole("region", { name: "Teilnahmehinweise", exact: true })).toHaveCount(0);
     await body.press("ArrowRight");
-    await expect(guest.getByText("Die Quizfrage startet gleich.")).toBeVisible();
-    await expect(screen.getByText("Die Quizfrage startet gleich.")).toBeVisible();
-    await expect(screen.getByRole("main")).toBeFocused();
-    await body.press("Enter");
     await expect(guest.getByRole("radio", { name: "Antwort zwei", exact: true })).toBeVisible();
     await body.press("ArrowRight");
     await expect(screen.getByRole("heading", { name: "Vertraulicher Beitrag", exact: true })).toBeVisible();
@@ -696,7 +691,6 @@ test("finishes guest drafts only while the previous question is open and within 
       data: { index: 1, ticket: closedTicket, value: ["Noch offen"] },
     })).status()).toBe(409);
 
-    await page.getByRole("button", { name: "Quizfrage starten", exact: true }).click();
     await guest.getByRole("radio", { name: "Richtig", exact: true }).check();
     expect((await guestState()).answerTicket).toBeUndefined();
     await next.click();
@@ -806,18 +800,16 @@ test("resets a question or every question in the same room and archives the prec
     } finally { await review.close(); }
 
     await openSlide("Kurze Quizrunde");
-    const startQuiz = page.getByRole("button", { name: "Quizfrage starten", exact: true });
-    await startQuiz.click();
+    const firstDeadline = (await hostState()).deadline;
     await guest.getByRole("radio", { name: "Sonne", exact: true }).check();
     await send.click();
     await expect(guest.getByText("Antwort gespeichert", { exact: false })).toBeVisible();
     await reset.click();
     await dialog.getByRole("radio", { name: "Alle Fragefolien", exact: true }).check();
     await confirm.click();
-    await expect(startQuiz).toBeVisible();
-    expect((await hostState()).deadline).toBeNull();
-    expect((await guest.request.post(`${room}/answers`, { data: { index: 2, round: 2, value: 0 } })).status()).toBe(409);
-    await startQuiz.click();
+    await expect.poll(async () => (await hostState()).deadline).not.toBe(firstDeadline);
+    expect((await hostState()).acceptsAnswers).toBe(true);
+    expect((await guest.request.post(`${room}/answers`, { data: { index: 2, round: 1, value: 0 } })).status()).toBe(409);
     await guest.getByRole("radio", { name: "Wolke", exact: true }).check();
     await send.click();
     await expect(guest.getByText("Antwort gespeichert", { exact: false })).toBeVisible();
@@ -5079,7 +5071,7 @@ test("shows accumulated quiz points on a leaderboard slide without including lat
   await audiencePreview.getByRole("button", { name: "Antwort senden", exact: true }).click();
   await slideSelect.selectOption("1");
   await expect(previewBoard.getByRole("listitem")).toContainText("Testteilnahme");
-  await expect(previewBoard.getByRole("listitem")).toContainText("1 Punkt");
+  await expect(previewBoard.getByRole("listitem")).toContainText("1.000 Punkte");
   await page.getByRole("checkbox", { name: "Beispielantworten" }).check();
   await expect(previewBoard.getByRole("listitem")).toHaveCount(4);
   await page.getByRole("button", { name: "Zurück zum Editor" }).click();
@@ -5095,6 +5087,7 @@ test("shows accumulated quiz points on a leaderboard slide without including lat
   const control = async (action: string, index: number, target?: number) => {
     expect((await page.request.post(`${room}/control`, { data: { action, index, target } })).status()).toBe(204);
   };
+  const earned = /(?:[5-9]\d\d|1\.000) Punkte/u;
   const scoreRows = (view: Page) => view.getByRole("list", { name: "Quizplatzierungen" }).getByRole("listitem");
   const board = (view: Page, name: string) => scoreRows(view).filter({ hasText: name });
   const submit = async (context: typeof first, index: number, value: string | number) => {
@@ -5106,35 +5099,33 @@ test("shows accumulated quiz points on a leaderboard slide without including lat
     await join(guest, code);
     await screen.goto(`/screen/${id}`);
     await control("next", -1);
-    await control("start-quiz", 0);
     await submit(first, 0, 0);
     await submit(second, 0, 1);
     await control("next", 0);
     await expect(screen.getByRole("heading", { name: "Zwischenstand nach Runde 1" })).toBeVisible();
     for (const view of [page, screen, guest]) {
-      await expect(board(view, "Gast 1")).toContainText("1 Punkt");
-      await expect(board(view, "Gast 2")).toContainText("0 Punkte");
+      await expect(board(view, "Gast 1")).toContainText(earned);
+      await expect(board(view, "Gast 2")).toContainText(/2\.Gast 20 Punkte/u);
       await expect(scoreRows(view)).toHaveCount(2);
     }
     expect((await spectator.request.post(`${room}/answers`, { data: { index: 1, value: 0 } })).status()).toBe(409);
 
     await control("next", 1);
-    await control("start-quiz", 2);
     await submit(second, 2, "Grün");
     await control("previous", 2);
-    await expect(board(screen, "Gast 2")).toContainText("0 Punkte");
+    await expect(board(screen, "Gast 2")).toContainText(/2\.Gast 20 Punkte/u);
     await control("end", 1);
-    await expect(board(screen, "Gast 2")).toContainText("1 Punkt");
+    await expect(board(screen, "Gast 2")).toContainText(earned);
     await page.goto(`/host/${id}?slide=1`);
-    await expect(board(page, "Gast 2")).toContainText("0 Punkte");
+    await expect(board(page, "Gast 2")).toContainText(/2\.Gast 20 Punkte/u);
     await page.getByRole("link", { name: "Druckansicht", exact: true }).click();
-    await expect(board(page, "Gast 1")).toContainText("1 Punkt");
-    await expect(board(page, "Gast 2")).toContainText("0 Punkte");
+    await expect(board(page, "Gast 1")).toContainText(earned);
+    await expect(board(page, "Gast 2")).toContainText(/2\.Gast 20 Punkte/u);
     const share = await page.request.put(`${room}/result-share`, { data: { indices: [1] } });
     expect(share.ok()).toBe(true);
     const { link } = await share.json();
     await guest.goto(`${new URL(page.url()).origin}/results/${id}#${link.token}`);
-    await expect(board(guest, "Gast 2")).toContainText("0 Punkte");
+    await expect(board(guest, "Gast 2")).toContainText(/2\.Gast 20 Punkte/u);
   } finally { await Promise.all([screen.close(), first.close(), second.close(), spectator.close()]); }
 });
 
@@ -5181,7 +5172,6 @@ test("scores each accepted option in a quiz that allows one answer per person", 
     }
     await screen.goto(`/screen/${id}`);
     await page.getByRole("button", { name: "Erste Folie öffnen", exact: true }).click();
-    await page.getByRole("button", { name: "Quizfrage starten", exact: true }).click();
     expect((await guests[0].request.post(`${room}/answers`, { data: { index: 0, value: [0, 1] } })).status()).toBe(400);
     for (const [index, label] of ["Fachartikel", "Konferenzband", "Gerücht"].entries()) {
       await guests[index].getByRole("radio", { name: label, exact: true }).check();
@@ -5204,8 +5194,8 @@ test("scores each accepted option in a quiz that allows one answer per person", 
     page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: "Sitzung beenden", exact: true }).click();
     const ranking = screen.locator(".leaderboard").getByRole("listitem");
-    await expect(ranking.filter({ hasText: "1 Punkt" })).toHaveCount(2);
-    await expect(ranking.filter({ hasText: "0 Punkte" })).toContainText("Gast 3");
+    await expect(ranking.filter({ hasText: /(?:[5-9]\d\d|1\.000) Punkte/u })).toHaveCount(2);
+    await expect(ranking.last()).toContainText(/Gast 30 Punkte/u);
   } finally { await Promise.all([screen.close(), ...contexts.map((context) => context.close())]); }
 });
 
@@ -5265,9 +5255,6 @@ test("scores typed quiz answers and host corrections without leaking answer vari
     };
     const getState = async (target: Page, view = "guest") => (await target.request.get(`${room}/state?view=${view}`)).json();
     await page.getByRole("button", { name: "Erste Folie öffnen" }).click();
-    await expect(first.getByText("Die Quizfrage startet gleich.")).toBeVisible();
-    expect((await first.request.post(`${room}/answers`, { data: { index: 0, value: "Muenchen" } })).status()).toBe(409);
-    await page.getByRole("button", { name: "Quizfrage starten" }).click();
     await expect(first.getByRole("timer")).toBeVisible();
     if (process.env.TEST_ARTIFACTS) await first.screenshot({ path: `${process.env.TEST_ARTIFACTS}/guest-text-quiz.png`, fullPage: true });
     await Promise.all([submit(first, " muenchen "), submit(second, "Munchen"), submit(third, " MUNCHEN ")]);
@@ -5302,7 +5289,6 @@ test("scores typed quiz answers and host corrections without leaking answer vari
     }
 
     await page.getByRole("button", { name: "Nächste Folie" }).click();
-    await page.getByRole("button", { name: "Quizfrage starten" }).click();
     await Promise.all([submit(first, "Paris"), submit(second, "Berlin")]);
     await expect(screen.getByText("Paris", { exact: true })).toBeVisible({ timeout: 14_000 });
     expect((await getState(screen, "screen")).acceptsAnswers).toBe(false);
@@ -5314,7 +5300,9 @@ test("scores typed quiz answers and host corrections without leaking answer vari
     page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: "Sitzung beenden" }).click();
     await expect(screen.getByRole("heading", { name: "Quiz-Rangliste" })).toBeVisible();
-    expect((await getState(screen, "screen")).leaderboard.map(({ score }: { score: number }) => score)).toEqual([2, 1, 1]);
+    const scores = (await getState(screen, "screen")).leaderboard.map(({ score }: { score: number }) => score);
+    expect(scores[0]).toBeGreaterThan(1000);
+    for (const score of scores.slice(1)) expect(score > 500 && score <= 1000).toBe(true);
     const csv = await (await page.request.get(`${room}/results.csv`)).text();
     expect(csv).toContain('"Munchen";"Richtig";"1"');
     expect(csv).toContain('"Berlin";"Falsch";"1"');
@@ -6244,7 +6232,7 @@ test("uploads private images, preserves image coordinates and reveals pin result
   await page.getByRole("button", { name: "Bildfolie", exact: true }).click();
   await page.getByLabel("Titel der Präsentation").fill("Orte im Workshop");
   await page.getByRole("textbox", { name: "Folientitel", exact: true }).fill("Willkommen im Workshop");
-  await page.locator('input[type="file"]').setInputFiles({ name: "einleitung.png", mimeType: "image/png", buffer: image });
+  await page.getByRole("region", { name: "Aktuelle Folie bearbeiten" }).locator('input[type="file"]').setInputFiles({ name: "einleitung.png", mimeType: "image/png", buffer: image });
   await page.getByLabel("Bildbeschreibung").fill("Hellblaue Fläche als Einführung");
   await page.getByLabel("Bildunterschrift").fill("Einführung");
   const imageId = await page.getByRole("img", { name: "Hellblaue Fläche als Einführung" }).getAttribute("src");
@@ -6255,7 +6243,7 @@ test("uploads private images, preserves image coordinates and reveals pin result
   await page.getByRole("button", { name: "Folie hinzufügen" }).click();
   await page.getByRole("button", { name: "Bild markieren", exact: true }).click();
   await page.getByRole("textbox", { name: "Frage", exact: true }).fill("Wo liegt der See?");
-  await page.locator('input[type="file"]').setInputFiles({ name: "karte.png", mimeType: "image/png", buffer: map });
+  await page.getByRole("region", { name: "Aktuelle Folie bearbeiten" }).locator('input[type="file"]').setInputFiles({ name: "karte.png", mimeType: "image/png", buffer: map });
   await page.getByLabel("Bildbeschreibung").fill("Einfache Karte mit einem See");
   const mapImg = page.getByRole("img", { name: "Einfache Karte mit einem See" });
   const mapId = (await mapImg.getAttribute("src"))!.split("/").at(-1)!;

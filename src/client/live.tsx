@@ -14,6 +14,8 @@ import { TextQuizResults, TextQuizReview, TextQuizSolution } from "./text-quiz";
 import { imageSource, imageUrl, PinAnswer, PinResults, SlidePicture } from "./image-poll";
 import { ChoiceResults, ChoiceSolution } from "./choice-results";
 import { ChoiceChartSettings } from "./choice-chart-settings";
+import { QuizFeedback } from "./quiz-feedback";
+import { ProjectorMusic } from "./quiz-music";
 import { ProjectorControls } from "./projector-controls";
 import { QuizLeaderboard } from "./quiz-leaderboard";
 import { ChoiceOptionGallery, OptionPhoto, type OptionImageSource } from "./choice-option-images";
@@ -331,6 +333,9 @@ function LiveRoom({ id, view, review, surveyComplete }: { id: string; view: View
       {host && !finished && <Link className="button outline" to={`/screen/${id}`} target="_blank" rel="noopener">
         <IconExternalLink size={16} aria-hidden="true" /> Beameransicht</Link>}
       {screen && <div className="projector-tools">
+        {!finished && state.quizMusic && <ProjectorMusic music={state.quizMusic}
+          question={isQuiz(slide?.type) && state.acceptsAnswers && state.deadline ? `${state.index}:${state.deadline}` : undefined}
+          endsIn={state.deadline ? Date.parse(state.deadline) - Date.parse(state.serverTime) : undefined} />}
         {!finished && <ProjectorControls state={state} pending={pending} control={control} />}
         <button type="button" className="button quiet small" onClick={() => {
           if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
@@ -425,7 +430,7 @@ function LiveRoom({ id, view, review, surveyComplete }: { id: string; view: View
                 state.spotlight ? "Die ausgewählte Frage wird auf dem Beamer gezeigt." : "Die nächste offene Frage erscheint hier, sobald eine Frage freigegeben ist."}</p>}
               {state.slide.type === "compare" && (guest ? <ComparisonAudienceNote /> :
                 <ResultComparison comparison={state.comparison} optionSource={optionSource} design={state.design} />)}
-              {state.slide.type === "leaderboard" && <QuizLeaderboard entries={state.leaderboard} />}
+              {state.slide.type === "leaderboard" && <QuizLeaderboard key={state.index} entries={state.leaderboard} animate={!reviewing} />}
               {guest && state.responseVoting?.phase === "voting" && <ResponseBallot key={`${state.index}:${state.answerRound ?? 0}`}
                 voting={state.responseVoting} pending={pending}
                 save={(expected, allocation) => action("/response-votes", "PATCH", {
@@ -725,16 +730,15 @@ export function GuestAnswer({ slide, state, pending, received, send, pictureSour
       closed={!state.acceptsAnswers || remaining === 0} pending={pending} send={send} />;
   }
   if (slide.type === "pin") return <PinAnswer slide={slide} source={pictureSource} state={state} pending={pending} timedOut={remaining === 0} send={send} />;
-  if (sent || state.submitted || !state.acceptsAnswers || remaining === 0) return <div className="answer-summary">
-    {sent || state.submitted ? <p className="feedback success" role="status"><IconCheck size={18} aria-hidden="true" /> Antwort gespeichert</p> :
+  const answered = sent || state.submitted;
+  const graded = isQuiz(slide.type) && state.revealed && (!answered || state.answerCorrect !== undefined);
+  if (answered || !state.acceptsAnswers || remaining === 0) return <div className="answer-summary">
+    {graded ? <QuizFeedback correct={answered ? state.answerCorrect : undefined} points={state.answerPoints} /> : answered ? <p className="feedback success" role="status"><IconCheck size={18} aria-hidden="true" /> Antwort gespeichert</p> :
       <p className="stage-note">{slide.type === "form" ? "Das Kurzformular ist geschlossen."
         : isQuiz(slide.type) && !state.deadline ? "Die Quizfrage startet gleich." : "Die Abstimmung ist geschlossen."}</p>}
     {slide.type === "quiz" && <QuizOptionSolution slide={slide} />}
     {!state.results && slide.type === "choice" && state.choiceSolutionRevealed && <ChoiceSolution slide={slide} source={optionSource} />}
     {!state.results && slide.type === "guess" && <GuessSolution slide={slide} />}
-    {isQuiz(slide.type) && state.answerCorrect !== undefined && <p role="status">
-      {state.answerCorrect ? "Deine Antwort war richtig." : "Deine Antwort war falsch."}
-    </p>}
     {slide.type === "quiz-text" && <TextQuizSolution solution={slide.solution} />}
   </div>;
   if (!isPoll(slide.type)) return null;
@@ -867,7 +871,7 @@ export function ResultComparison({ comparison, optionSource = imageUrl, print, d
 
 function Ending({ state, guest }: { state: LiveState; guest: boolean }) {
   return <section className="live-panel ending" {...presentationSurface(state.design)}><h1>{state.survey ? "Umfrage geschlossen" : "Sitzung beendet"}</h1><p>{state.title}</p>
-    {Boolean(state.leaderboard?.length) && <QuizLeaderboard entries={state.leaderboard} heading />}
+    {Boolean(state.leaderboard?.length) && <QuizLeaderboard entries={state.leaderboard} heading animate />}
     {guest && <Link to="/join" className="button outline">Einer anderen Sitzung beitreten</Link>}
   </section>;
 }

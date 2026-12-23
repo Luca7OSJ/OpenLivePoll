@@ -1,4 +1,4 @@
-import { acceptsQuizText, answerEntryLimit, isCorrectQuizAnswer, isQuiz, isTextResponseSlide, normalizeWord, pointBudget, type AnswerValue, type GridSlide, type LiveState, type NumericAnswer, type PointsSlide, type QuizResult, type RankingSlide, type ScaleSlide, type Slide, type TextFilterLanguage } from "../shared/model";
+import { acceptsQuizText, answerEntryLimit, isCorrectQuizAnswer, isQuiz, isTextResponseSlide, maxQuizPoints, normalizeWord, pointBudget, quizPlace, type AnswerValue, type GridSlide, type LiveState, type NumericAnswer, type PointsSlide, type QuizResult, type RankingSlide, type ScaleSlide, type Slide, type TextFilterLanguage } from "../shared/model";
 import { summarizeGrid, summarizeGuess, summarizePins, summarizePoints, summarizeRanking, summarizeScale } from "../shared/poll-results";
 import { matchesWordFilter } from "../shared/word-filter";
 
@@ -41,16 +41,28 @@ export function savePreviewAnswer(slide: Slide, previous: AnswerValue | undefine
     ? [...previewContributions(previous), value] : value;
 }
 
+const exampleGuests = [[920, 640, 0], [780, 910, 830], [0, 870, 960]];
+
 export function previewLeaderboard(slides: Slide[], before: number, answers: Record<number, AnswerValue>, showExample: boolean): QuizResult[] {
-  const questions = slides.slice(0, before).flatMap((slide, index) => isQuiz(slide.type) ? [{ slide, answer: answers[index] }] : []);
-  const entries = showExample && questions.length ? [0, 1, 2].map((position) => ({
-    name: `Gast ${position + 1}`, score: Math.max(0, questions.length - position),
+  const quizzes = slides.flatMap((slide, index) => index < before && isQuiz(slide.type) ? [index] : []);
+  if (!quizzes.length) return [];
+  const last = slides.findLastIndex(({ type }, index) => type === "leaderboard" && index < before);
+  const earlier = quizzes.filter((index) => index < last);
+  const total = (indices: number[], points: (index: number, position: number) => number) =>
+    indices.reduce((sum, index, position) => sum + points(index, position), 0);
+  const guests = showExample ? exampleGuests.map((scores, guest) => ({
+    name: `Gast ${guest + 1}`, points: (_: number, position: number) => scores[position % scores.length],
   })) : [];
-  if (questions.some(({ answer }) => answer !== undefined)) {
-    const score = questions.filter(({ slide, answer }) => isCorrectQuizAnswer(slide, answer)).length;
-    entries.push({ name: "Testteilnahme", score });
-  }
-  return entries.sort((a, b) => b.score - a.score);
+  if (quizzes.some((index) => answers[index] !== undefined)) guests.push({
+    name: "Testteilnahme", points: (index) => isCorrectQuizAnswer(slides[index], answers[index]) ? maxQuizPoints : 0,
+  });
+  const results = guests.map(({ name, points }) => ({ name, score: total(quizzes, points), previousScore: total(earlier, points) }));
+  const scores = results.map(({ score }) => score);
+  const previousScores = results.map(({ previousScore }) => previousScore);
+  return results.sort((a, b) => b.score - a.score).map(({ name, score, previousScore }) => ({
+    name, score, place: quizPlace(scores, score),
+    previous: earlier.length ? { score: previousScore, place: quizPlace(previousScores, previousScore) } : undefined,
+  }));
 }
 
 function exampleScores(slide: ScaleSlide | RankingSlide | PointsSlide | GridSlide): NumericAnswer[] {

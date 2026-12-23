@@ -6,14 +6,14 @@ function centeredBox(size: Size, area: Size): Rectangle {
   return { ...size, x: (area.width - size.width) / 2, y: (area.height - size.height) / 2 };
 }
 
-export function placeCloudWords(sizes: readonly Size[], area: Size, preferred?: readonly (Point | undefined)[]) {
+export function placeCloudWords(sizes: readonly Size[], area: Size, preferred?: readonly (Point | undefined)[], drift?: readonly Point[]) {
   const gap = Math.min(14, Math.max(6, Math.round(area.width * .012)));
   const placed: Rectangle[] = [];
 
   for (const [index, size] of sizes.entries()) {
     const center = centeredBox(size, area);
     const position = preferred?.[index];
-    const target = position ? { x: position.x - size.width / 2, y: position.y - size.height / 2 } : center;
+    const target = position ? { x: position.x - size.width / 2, y: position.y - size.height / 2 } : { x: center.x + (drift?.[index].x ?? 0), y: center.y + (drift?.[index].y ?? 0) };
     let best: Rectangle | undefined;
     let bestScore = Infinity;
     function consider(x: number, y: number) {

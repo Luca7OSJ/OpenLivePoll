@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 
 import { and, count, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import type { Request, Response } from "express";
 import { z } from "zod";
-import { adjacentPresentationSlide, choiceResultSettingsSchema, configuredAnswerSeconds, deckSchema, defaultSettings, isPoll, isQuiz, isRequiredSurveyQuestion, openResponseLayouts, resultPolicy, showsResults, supportsDeviceResults, surveyContextHeader, type FinishingAnswer, type Slide, type SlideState, type Viewer } from "../shared/model";
+import { adjacentPresentationSlide, choiceResultSettingsSchema, deckSchema, defaultSettings, isPoll, isQuiz, isRequiredSurveyQuestion, openingSeconds, openResponseLayouts, resultPolicy, showsResults, supportsDeviceResults, surveyContextHeader, type FinishingAnswer, type Slide, type SlideState, type Viewer } from "../shared/model";
 import { config } from "./config";
 import { db, type Executor, type Transaction } from "./db";
 import { HttpError, hostId } from "./http";
@@ -341,7 +341,7 @@ function currentSlideState(room: Room): SlideState {
 function visitSlide(content: Room["content"], index: number, now: Date, stored?: SlideState): SlideState {
   const slide = content.slides[index];
   const visit = stored?.answerVisit ?? 0;
-  const timed = visit === 0 && !stored?.closed ? configuredAnswerSeconds(slide, content.settings?.pace) : undefined;
+  const timed = (visit === 0 || isQuiz(slide.type)) && !stored?.closed ? openingSeconds(slide, content.settings?.pace) : undefined;
   const liveResults = showsResults(slide.type) && !isQuiz(slide.type)
     && resultPolicy(slide, (content.settings ?? defaultSettings).results) === "live";
   const state: SlideState = {

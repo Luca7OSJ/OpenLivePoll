@@ -1,6 +1,6 @@
 import { and, count, eq, inArray, lt, sql } from "drizzle-orm";
 import { formAnswerSchema, normalizeFormAnswer } from "../shared/form-fields";
-import { answerEntryLimit, defaultSettings, guessNumber, imageCoordinateMax, isCorrectQuizAnswer, isTextResponseSlide, maxChoiceOptions, maxCloudWords, maxDeckSlides, maxGridOptions, maxOpenResponses, maxPointOptions, maxQuizAnswerLength, maxQuizOptions, maxRankedOptions, needsResponseReview, normalizeWord, pointBudget, scaleBounds, type AnswerValue, type NumericAnswer, type Slide, type TextStatus } from "../shared/model";
+import { answerEntryLimit, defaultSettings, guessNumber, imageCoordinateMax, isCorrectQuizAnswer, isTextResponseSlide, maxChoiceOptions, maxCloudWords, maxDeckSlides, maxGridOptions, maxOpenResponses, maxPointOptions, maxQuizAnswerLength, maxQuizOptions, maxRankedOptions, needsResponseReview, normalizeWord, pointBudget, quizSpeedPoints, scaleBounds, type AnswerValue, type NumericAnswer, type Slide, type TextStatus } from "../shared/model";
 import { z } from "zod";
 import { db } from "./db";
 import { notify } from "./events";
@@ -163,6 +163,8 @@ export async function saveAnswer(id: string, guest: Guest, input: unknown) {
       selections: numericArray || choices.length > 1 ? choices : null, body: first?.body ?? null,
       status, publishedAt: slide.type === "open" && status === "visible" ? sql`clock_timestamp()` : undefined,
       correct: isCorrectQuizAnswer(slide, slide.type === "quiz" ? choices[0] ?? undefined : words[0]),
+      // Kept for wrong answers too, so a later correction by the host rewards the original response time.
+      speedPoints: (slide.type === "quiz" || slide.type === "quiz-text") && room.deadline ? quizSpeedPoints(slide.seconds, room.deadline.getTime() - now.getTime()) : null,
     }).onConflictDoNothing().returning({ id: answers.id });
     if (saved) {
       if (rest.length) await tx.insert(wordEntries).values(rest.map((item, i) => ({ answerId: saved.id, position: i + 1, ...item })));

@@ -32,6 +32,13 @@ export async function uploadImage(file: File, signal: AbortSignal) {
   return readResponse<{ id: string }>(response);
 }
 
+export async function uploadAudio(file: File, signal: AbortSignal) {
+  const response = await fetch("/api/audio", {
+    method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file, signal,
+  });
+  return readResponse<{ id: string }>(response);
+}
+
 export async function uploadImageBatch(images: Blob[], signal: AbortSignal) {
   const body = new FormData();
   for (const image of images) body.append("images", image, "slide.jpg");

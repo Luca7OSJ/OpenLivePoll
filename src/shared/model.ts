@@ -2,6 +2,7 @@ import { z } from "zod";
 import { hexColorSchema, presentationDesignSchema, type PresentationDesign } from "./presentation-design";
 import { formFieldsSchema, type FormAnswerValue } from "./form-fields";
 import { maxVideoUrlLength, readVideoUrl } from "./video";
+import { quizMusicSchema, type QuizMusic } from "./quiz-music";
 import { reactionKinds, reactionKindSchema, type ReactionKind, type ReactionTotal } from "./reactions";
 import { responseVotingSchema, type ResponseVoteResult, type ResponseVotingPhase, type ResponseVotingState } from "./response-voting";
 
@@ -180,6 +181,7 @@ export const slideSchema = slideShape(false)
     && slide.solution <= (slide.max ?? 0), { path: ["solution"] });
 
 const settingsSchema = z.object({
+  quizMusic: quizMusicSchema.optional(),
   design: presentationDesignSchema.optional(),
   pace: z.enum(["host", "survey"]).optional(),
   reactions: z.array(reactionKindSchema).max(reactionKinds.length)
@@ -298,6 +300,10 @@ export function configuredAnswerSeconds(slide: LiveSlide | null | undefined, pac
   if (pace === "survey" || !isPoll(slide?.type) || isQuiz(slide?.type)) return;
   return slide?.presentation?.answerSeconds;
 }
+/** Seconds on the clock when the host opens a slide. Quiz questions always start with their countdown. */
+export function openingSeconds(slide: Slide, pace?: LiveSettings["pace"]) {
+  return slide.type === "quiz" || slide.type === "quiz-text" ? slide.seconds : configuredAnswerSeconds(slide, pace);
+}
 export function isRequiredSurveyQuestion(slide?: LiveSlide | null) {
   return !!slide?.presentation?.requireAnswer && !slide.presentation.skip && isPoll(slide.type) && !isQuiz(slide.type);
 }
@@ -388,7 +394,24 @@ export function isCorrectQuizAnswer(slide: Slide, answer?: AnswerValue) {
   return slide.type === "quiz-text" && typeof answer === "string" && acceptsQuizText(slide, answer);
 }
 
-export type QuizResult = { name: string; score: number };
+export const maxQuizPoints = 1000;
+/** A correct answer earns between half and all of the points, depending on the time left. */
+export function quizSpeedPoints(seconds: number, remainingMs: number) {
+  const remaining = Math.min(1, Math.max(0, remainingMs / (seconds * 1000)));
+  return Math.round(maxQuizPoints * (1 + remaining) / 2);
+}
+
+export interface QuizResult {
+  name: string;
+  score: number;
+  place: number;
+  /** Standing on the preceding leaderboard slide, if the presentation has one. */
+  previous?: { score: number; place: number };
+}
+export const formatPoints = (points: number) => `${points.toLocaleString("de-DE")} ${points === 1 ? "Punkt" : "Punkte"}`;
+export function quizPlace(scores: readonly number[], score: number) {
+  return scores.filter((other) => other > score).length + 1;
+}
 
 export interface ScaleResult { counts: number[]; average: number | null; rated: number; skipped: number }
 export interface RankingResult { option: number; place: number | null; points: number; counts: number[] }
@@ -464,6 +487,7 @@ export interface LiveState {
   openAnswerCount?: number;
   ownCloudWords?: string[];
   answerCorrect?: boolean;
+  answerPoints?: number;
   ownPin?: ImagePoint;
   participantCount?: number;
   respondentCount?: number;
@@ -479,6 +503,7 @@ export interface LiveState {
   moderation?: { id: string; body: string; status: TextStatus }[];
   textFilterActive?: boolean;
   leaderboard?: QuizResult[];
+  quizMusic?: QuizMusic;
   questions: Question[];
   questionsOpen: boolean;
   questionVotingOpen?: boolean;

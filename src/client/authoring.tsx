@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState, type ClipboardEvent, type CSSProperties, type KeyboardEvent, type RefObject } from "react";
 import { IconArrowBackUp, IconArrowDown, IconArrowUp, IconClipboard, IconDots, IconGripVertical, IconPhotoPlus, IconPlus, IconSearch, IconTrash, IconX } from "@tabler/icons-react";
-import { canCompareSlide, comparisonSourceError, configuredAnswerSeconds, defaultInstructionsTitle, defaultOpenResponses, hasImage, isPoll, isQuiz, isTextResponseSlide, maxAcceptedQuizAnswers, maxChoiceOptions, maxCloudWords, maxGridOptions, maxOpenResponses, maxPointOptions, maxQuizAnswerLength, maxQuizOptions, maxRankedOptions, maxScaleStatements, maxSlideTitleLength, needsResponseReview, pollCountdownOptions, readGuessNumber, scaleBounds, showsResults, slideSchema, supportsParticipantInfo, supportsPromptImage, supportsResultGroups, validScaleRange, type ChoiceOptionImage, type ComparisonSlide, type GridAxis, type GridSlide, type GuessSlide, type LiveState, type ScaleSlide, type Slide, type SlideType, type TextFilterLanguage } from "../shared/model";
+import { canCompareSlide, comparisonSourceError, configuredAnswerSeconds, defaultInstructionsTitle, defaultOpenResponses, hasImage, isPoll, isQuiz, isTextResponseSlide, maxAcceptedQuizAnswers, maxChoiceOptions, maxCloudWords, maxGridOptions, maxOpenResponses, maxPointOptions, maxQuizAnswerLength, maxQuizOptions, maxQuizPoints, maxRankedOptions, maxScaleStatements, maxSlideTitleLength, needsResponseReview, pollCountdownOptions, readGuessNumber, scaleBounds, showsResults, slideSchema, supportsParticipantInfo, supportsPromptImage, supportsResultGroups, validScaleRange, type ChoiceOptionImage, type ComparisonSlide, type GridAxis, type GridSlide, type GuessSlide, type LiveState, type ScaleSlide, type Slide, type SlideType, type TextFilterLanguage } from "../shared/model";
 import { Loading, SlideIcon, slideDetails } from "./ui";
 import { ImageAuthoring, ImageFilePicker, PromptImageAuthoring } from "./image-authoring";
 import { imageUrl } from "./image-poll";
@@ -411,6 +411,7 @@ export function SlideAuthoring({ slide, change, changeType, focusRequest, change
       {(slide.type === "quiz" || slide.type === "quiz-text") && <label>Countdown in Sekunden (10–120)
         <input type="number" min={10} max={120} value={slide.seconds || ""}
           onChange={(event) => change({ ...slide, seconds: Number(event.target.value) })} />
+        <span className="field-note">Startet beim Öffnen der Folie. Eine richtige Antwort bringt {maxQuizPoints / 2} bis {maxQuizPoints} Punkte, je schneller, desto mehr.</span>
       </label>}
       {poll && !isQuiz(slide.type) && !survey && <label>Antwortzeit beim Öffnen
         <select value={slide.presentation?.answerSeconds ?? ""} onChange={(event) => {
@@ -783,7 +784,7 @@ function SlideItems({ slide, change, colors, inputs }: {
   return <fieldset className="canvas-options">
     <legend>{slide.type === "choice" || slide.type === "quiz" ? "Antwortoptionen" : slide.type === "quiz-text" ? "Akzeptierte Antworten" : names}</legend>
     {items.length > max && <p className="field-note" role="status">Diese Folie unterstützt bis zu {max} {names}. Entferne die überschüssigen Einträge vor der Präsentation.</p>}
-    {slide.type === "quiz" && <p className="field-note">{correctOptions ? "Jede markierte Option bringt einen Punkt. Teilnehmende wählen eine Option."
+    {slide.type === "quiz" && <p className="field-note">{correctOptions ? "Jede markierte Option zählt als richtig. Teilnehmende wählen eine Option."
       : "Markiere die richtige Antwort."}</p>}
     {slide.type === "quiz-text" && <p className="field-note">Auf dem Beamer erscheint die erste Antwort als Lösung. Groß- und Kleinschreibung spielt bei der Bewertung keine Rolle.</p>}
     <ol>{items.map((option, index) => {

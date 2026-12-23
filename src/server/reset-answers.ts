@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import { answerResetScopes, configuredAnswerSeconds, defaultSettings, isPoll, isQuiz, maxDeckSlides, resultPolicy, type SlideState } from "../shared/model";
+import { answerResetScopes, openingSeconds, defaultSettings, isPoll, isQuiz, maxDeckSlides, resultPolicy, type SlideState } from "../shared/model";
 import { db, type Transaction } from "./db";
 import { notify } from "./events";
 import { HttpError } from "./http";
@@ -25,8 +25,8 @@ async function archiveResults(tx: Transaction, room: Room, now: Date) {
     SELECT ${archive}, key, number FROM ${participants} WHERE room_id = ${room.id}
   `);
   await tx.execute(sql`
-    INSERT INTO ${answers} (room_id, slide_index, participant_key, entry_index, choice, selections, body, status, correct, published_at)
-    SELECT ${archive}, slide_index, participant_key, entry_index, choice, selections, body, status, correct, published_at
+    INSERT INTO ${answers} (room_id, slide_index, participant_key, entry_index, choice, selections, body, status, correct, speed_points, published_at)
+    SELECT ${archive}, slide_index, participant_key, entry_index, choice, selections, body, status, correct, speed_points, published_at
     FROM ${answers} WHERE room_id = ${room.id}
   `);
   await tx.execute(sql`
@@ -95,7 +95,7 @@ export async function resetRoomAnswers(id: string, owner: string, input: unknown
     const defaultVisibility = (room.content.settings ?? defaultSettings).results;
     for (const position of indices) {
       const slide = room.content.slides[position];
-      const duration = position === index ? configuredAnswerSeconds(slide, room.content.settings?.pace) : undefined;
+      const duration = position === index ? openingSeconds(slide, room.content.settings?.pace) : undefined;
       const reset: SlideState = {
         closed: false, revealed: !isQuiz(slide.type) && resultPolicy(slide, defaultVisibility) === "live",
         deadline: duration ? new Date(now.getTime() + duration * 1000).toISOString() : null,
