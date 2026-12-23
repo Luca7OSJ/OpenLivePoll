@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type Ref } from "react";
+import { flushSync } from "react-dom";
 import { IconPhotoPlus } from "@tabler/icons-react";
 import { maxImageUploadBytes, type ImagePoint, type ImageRegion, type MediaSlide, type PinSlide, type PromptImage } from "../shared/model";
 import { message, uploadImage } from "./api";
@@ -78,7 +79,8 @@ export function ImageFilePicker({ imageId, onUpload }: { imageId?: string; onUpl
     request.current = controller;
     try {
       const { id } = await uploadImage(file, controller.signal);
-      if (!controller.signal.aborted) latest.current(id);
+      // Render right away. A field edited before the next render would otherwise replace the slide without the new image.
+      if (!controller.signal.aborted) flushSync(() => latest.current(id));
     } catch (failure) {
       if (!controller.signal.aborted) setError(message(failure));
     } finally {
