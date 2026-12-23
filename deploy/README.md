@@ -23,6 +23,13 @@ Set `APP_CONTACT_EMAIL` to publish a clickable contact address in the public foo
 
 Set `GA_MEASUREMENT_ID` to a Google Analytics 4 measurement ID such as `G-XXXXXXXXXX` to measure page views. Leave it empty to run without analytics. Google Analytics loads only after a visitor agrees in the consent banner, and visitors can change their choice from the footer. Describe Google Analytics in the page behind `APP_LEGAL_URL` first. Turn off enhanced measurement in the GA4 web stream, because its automatic events can include full link addresses.
 
+To offer sign-in with Google or GitHub, create an OAuth client with each provider and set its client ID and secret. The sign-in page shows a provider once both of its values are set.
+
+- **Google:** create a web application client in the [Google Auth Platform](https://console.cloud.google.com/auth/clients) with the redirect URI `https://<APP_DOMAIN>/api/auth/callback/google`. Set the audience to external and publish the app, because in testing mode only listed test users can sign in. The app requests the `openid`, `email` and `profile` scopes. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+- **GitHub:** create an [OAuth app](https://github.com/settings/developers) with the callback URL `https://<APP_DOMAIN>/api/auth/callback/github`. The app requests the `user:email` scope. Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+
+A provider signs in to an existing account with the same address if that address was confirmed in the app. Only addresses verified by the provider are accepted. Describe the providers in the page behind `APP_LEGAL_URL` first.
+
 Fill in your SMTP relay and verified sender address. Use port 587 and `SMTP_SECURE=false` for STARTTLS, or port 465 and `SMTP_SECURE=true` for implicit TLS. The application uses this relay for account verification, password reset and account deletion. Quote values containing dollar signs with single quotes in `.env`.
 
 ```sh
@@ -65,6 +72,6 @@ On the isolated instance, point `APP_DOMAIN` to a test hostname, configure a tes
 
 ## Data handling
 
-A host account stores the name and email address supplied by its owner. Participants get a random, HTTP-only browser identifier. A separate hash derived for each room prevents the database identifier from linking that browser across rooms. The cookie limits duplicate submissions within one browser. The hosted app does not collect participant email addresses. Analytics are off by default. With `GA_MEASUREMENT_ID` set and a visitor's consent, Google Analytics receives views of the start, account and host pages as route patterns, without room codes, IDs or access tokens. Participant, moderation, shared result and projector pages are not measured. A deployment operator can configure rate limits, proxy logs, SMTP and infrastructure according to their environment.
+A host account stores the name and email address supplied by its owner. With Google or GitHub sign-in, the name and address come from the provider and the account also stores the provider's user ID. Access tokens and profile pictures are not stored. Participants get a random, HTTP-only browser identifier. A separate hash derived for each room prevents the database identifier from linking that browser across rooms. The cookie limits duplicate submissions within one browser. The hosted app does not collect participant email addresses. Analytics are off by default. With `GA_MEASUREMENT_ID` set and a visitor's consent, Google Analytics receives views of the start, account and host pages as route patterns, without room codes, IDs or access tokens. Participant, moderation, shared result and projector pages are not measured. A deployment operator can configure rate limits, proxy logs, SMTP and infrastructure according to their environment.
 
 Host-paced room codes expire when a host ends the session or after 12 hours. A self-paced survey and its link stay open until the host closes it. The app removes the session and its dependent responses, questions, votes and participant records 30 days after it ends. Hosts may delete their own decks, which also removes their associated sessions. Account deletion requires email confirmation. Backups have their own retention schedule.
