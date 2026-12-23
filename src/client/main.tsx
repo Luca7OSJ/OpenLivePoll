@@ -4,11 +4,13 @@ import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation } fro
 import { IconArrowDownRight, IconArrowRight, IconChartBar, IconBulb, IconChartHistogram, IconBrandGithub, IconMessages, IconRestore } from "@tabler/icons-react";
 import { authClient, useResource } from "./api";
 import { AnalyticsConsent, AnalyticsSettingsButton, PageViews } from "./analytics";
-import { AuthPage, JoinPage } from "./entry";
+import { AuthLayout, AuthPage } from "./auth-page";
+import { JoinPage } from "./entry";
 import { Brand, defaultSiteConfig, ErrorText, Loading, useSite, SiteContext, type SiteConfig } from "./ui";
 import "@fontsource-variable/inter";
 import "./modern-minimal.css";
 import "./style.css";
+import "./auth-page.css";
 
 const Dashboard = lazy(() => import("./workspace").then(({ Dashboard }) => ({ default: Dashboard })));
 const TemplateLibrary = lazy(() => import("./workspace").then(({ TemplateLibrary }) => ({ default: TemplateLibrary })));
@@ -31,6 +33,8 @@ function App() {
         <Route path="join/:code?" element={<JoinPage />} />
         <Route path="survey/:survey" element={<JoinPage />} />
         <Route path="results/:room" element={<SharedResultsPage />} />
+      </Route>
+      <Route element={<AuthLayout />}>
         <Route path="login" element={<AuthPage mode="login" key="login" />} />
         <Route path="register" element={<AuthPage mode="register" key="register" />} />
         <Route path="forgot" element={<AuthPage mode="forgot" key="forgot" />} />

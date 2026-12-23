@@ -124,23 +124,20 @@ function PackedCloud({ words, projector, actions }: { words: Word[]; projector?:
       measuredHeight = height;
       const desiredTerms = Math.min(sample.length, Math.max(7, Math.floor(width * height / 13_000)));
       let best: CloudLayout | undefined;
-      for (const scale of [1, .82, .64, .46]) {
+      const area = { width, height };
+      // Terms lean in different directions first. Narrow areas may only hold enough terms when all are horizontal.
+      for (const [varied, scale] of [true, false].flatMap((varied) => [1, .82, .64, .46].map((scale) => [varied, scale] as const))) {
         const sizes = wordSizes(sample, width, height, scale);
         labels.forEach((label, index) => { label.style.fontSize = `${sizes[index]}px`; });
-        const area = { width, height };
         const items = labels.map((element, index): CloudItem => {
           const bounds = element.getBoundingClientRect();
           const label = { width: Math.min(width, Math.ceil(bounds.width)), height: Math.ceil(bounds.height) };
-          return { word: sample[index], fontSize: sizes[index], angle: wordAngle(sample[index].text, index, label, area), label };
+          return { word: sample[index], fontSize: sizes[index], label,
+            angle: varied ? wordAngle(sample[index].text, index, label, area) : 0 };
         });
-        // Narrow areas may only hold enough terms when they are packed tightly and horizontally.
-        for (const varied of [true, false]) {
-          if (best && best.boxes.length >= desiredTerms) break;
-          const arranged = varied ? items : items.map((item) => ({ ...item, angle: 0 }));
-          const placement = placeCloudWords(arranged.map(({ label, angle }) => rotatedSize(label, angle, area)), area, undefined,
-            varied ? arranged.map(({ word }) => wordDrift(word.text, area)) : undefined);
-          if (placement && (!best || placement.boxes.length > best.boxes.length)) best = { items: arranged, area, ...placement };
-        }
+        const placement = placeCloudWords(items.map(({ label, angle }) => rotatedSize(label, angle, area)), area, undefined,
+          varied ? items.map(({ word }) => wordDrift(word.text, area)) : undefined);
+        if (placement && (!best || placement.boxes.length > best.boxes.length)) best = { items, area, ...placement };
         if (best && best.boxes.length >= desiredTerms) break;
       }
       setLayout((previous) => best && {

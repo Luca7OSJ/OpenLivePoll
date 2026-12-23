@@ -1,9 +1,10 @@
 import "dotenv/config";
-import { createHmac, randomUUID } from "node:crypto";
+import { createHmac, randomInt, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import pg from "pg";
+import { providerBaseURL } from "../playwright.config";
 import { testAuthSecret } from "./auth-secret";
 import { htmlMessagesFor, messagesFor, newestLink, rejectMail } from "./inbox";
 
@@ -308,6 +309,166 @@ test.describe("Anmeldung", () => {
     await login(page, newAddress());
     await expect(page.getByRole("alert")).toContainText("gerade nicht möglich");
   });
+});
+
+interface Identity { id: string; email: string; verified?: boolean; name?: string }
+
+/** Stands in for the consent page of Google or GitHub and returns with the given identity, or with an error. */
+async function answerAs(page: Page, identity: Identity | "access_denied") {
+  const { id, email, verified: confirmed = true, name = "Lehrperson" } = identity === "access_denied" ? { id: "", email: "" } : identity;
+  const back = async (route: Route, profile: object) => {
+    const request = new URL(route.request().url()).searchParams;
+    const target = new URL(request.get("redirect_uri")!);
+    target.searchParams.set("state", request.get("state")!);
+    if (identity === "access_denied") target.searchParams.set("error", identity);
+    else target.searchParams.set("code", Buffer.from(JSON.stringify(profile)).toString("base64url"));
+    await route.fulfill({ contentType: "text/html", body: `<script>location.replace(${JSON.stringify(target.href)})</script>` });
+  };
+  await page.unrouteAll();
+  await page.route("https://accounts.google.com/**", (route) => back(route, { sub: id, email, email_verified: confirmed, name, picture: "https://example.test/a.png" }));
+  await page.route("https://github.com/login/oauth/authorize**", (route) => back(route, {
+    id: Number(id), login: "lehrperson", name, email: null,
+    emails: [{ email: `alt-${email}`, primary: false, verified: false }, { email, primary: true, verified: confirmed }],
+  }));
+}
+
+const newId = () => String(randomInt(1, 2 ** 40));
+
+test.describe("Google und GitHub", () => {
+  test.use({ baseURL: providerBaseURL });
+
+  async function accountsOf(email: string) {
+    const { rows } = await pool.query(`SELECT a.provider_id, a.access_token, a.id_token, a.refresh_token, u.id, u.image, u.email_verified
+      FROM account a JOIN "user" u ON u.id = a.user_id WHERE u.email = $1 ORDER BY a.created_at`, [email]);
+    return rows;
+  }
+
+  for (const provider of ["Google", "GitHub"]) {
+    test(`${provider}: Registrierung ohne Bestätigungsmail und spätere Anmeldung im selben Konto`, async ({ page }) => {
+      const identity = { id: newId(), email: newAddress() };
+      await answerAs(page, identity);
+      await page.goto("/register");
+      await page.getByRole("button", { name: `Mit ${provider} registrieren` }).click();
+      await expectSignedIn(page);
+      expect(await messagesFor(identity.email)).toEqual([]);
+      const [created, ...others] = await accountsOf(identity.email);
+      expect(others).toEqual([]);
+      expect(created).toMatchObject({ email_verified: true, image: null, access_token: null, id_token: null, refresh_token: null });
+
+      await page.context().clearCookies();
+      await page.goto("/login");
+      await page.getByRole("button", { name: `Mit ${provider} anmelden` }).click();
+      await expectSignedIn(page);
+      expect(await accountsOf(identity.email)).toEqual([created]);
+    });
+
+    test(`${provider}: bestehendes bestätigtes Konto wird verknüpft und das Passwort gilt weiter`, async ({ page }) => {
+      const email = await confirmedAccount();
+      await answerAs(page, { id: newId(), email });
+      await page.goto("/login");
+      await page.getByRole("button", { name: `Mit ${provider} anmelden` }).click();
+      await expectSignedIn(page);
+      const accounts = await accountsOf(email);
+      expect(accounts.map((entry) => entry.provider_id)).toEqual(["credential", provider.toLowerCase()]);
+      expect(new Set(accounts.map((entry) => entry.id)).size).toBe(1);
+      await page.context().clearCookies();
+      await login(page, email);
+      await expectSignedIn(page);
+    });
+
+    test(`${provider}: ohne bestätigte Adresse entsteht kein Konto und keine Verknüpfung`, async ({ page }) => {
+      const known = await confirmedAccount();
+      for (const email of [known, newAddress()]) {
+        await answerAs(page, { id: newId(), email, verified: false });
+        await page.goto("/login");
+        await page.getByRole("button", { name: `Mit ${provider} anmelden` }).click();
+        await expect(page.getByRole("alert")).toContainText("keine bestätigte E-Mail-Adresse");
+        expect(await accountsOf(email)).toHaveLength(email === known ? 1 : 0);
+      }
+    });
+  }
+
+  test("fremd registriertes, unbestätigtes Konto wird nicht übernommen", async ({ page }) => {
+    const email = newAddress();
+    await register(page, email);
+    await answerAs(page, { id: newId(), email });
+    await page.goto("/login");
+    const google = page.getByRole("button", { name: "Mit Google anmelden" });
+    await google.click();
+    await expect(page.getByRole("alert")).toContainText("noch nicht bestätigt");
+    await expect(page.getByRole("button", { name: "Bestätigung erneut senden" })).toHaveCount(0);
+    expect((await accountsOf(email)).map((entry) => entry.provider_id)).toEqual(["credential"]);
+    await requestReset(page, email);
+    await page.goto(await newestLink(email, "reset-password"));
+    await choosePassword(page, otherPassword);
+    await google.click();
+    await expectSignedIn(page);
+    await page.context().clearCookies();
+    await login(page, email);
+    await expect(page.getByRole("alert")).toContainText(wrongLogin);
+  });
+
+  test("abgebrochene Anmeldung und ungültiger Rücksprung zeigen eine verständliche Meldung", async ({ page }) => {
+    await answerAs(page, "access_denied");
+    await page.goto("/register");
+    await page.getByRole("button", { name: "Mit GitHub registrieren" }).click();
+    await expect(page.getByRole("alert")).toContainText("Die Anmeldung mit GitHub wurde abgebrochen.");
+    await page.goto("/api/auth/callback/google?code=x&state=unbekannt");
+    await expect(page).toHaveURL(/\/login\?/);
+    await expect(page.getByRole("alert")).toContainText("Die Anmeldung hat nicht geklappt.");
+  });
+
+  test("führt nach der Anmeldung zur ursprünglich geöffneten Seite", async ({ page }) => {
+    await answerAs(page, { id: newId(), email: newAddress() });
+    await page.goto("/decks/templates");
+    await page.getByRole("button", { name: "Mit Google anmelden" }).click();
+    await expect(page).toHaveURL(/\/decks\/templates$/);
+  });
+
+  test("Konto ohne Passwort: Hinweis bei erneuter Registrierung und Passwort nachträglich festlegen", async ({ page }) => {
+    const email = newAddress();
+    await answerAs(page, { id: newId(), email });
+    await page.goto("/register");
+    await page.getByRole("button", { name: "Mit Google registrieren" }).click();
+    await expectSignedIn(page);
+    await page.context().clearCookies();
+    await register(page, email);
+    await expect.poll(async () => (await messagesFor(email)).at(-1)).toContain("Melde dich mit Google an.");
+    await requestReset(page, email);
+    await page.goto(await newestLink(email, "reset-password"));
+    await choosePassword(page, otherPassword);
+    await submitLogin(page, email, otherPassword);
+    await expectSignedIn(page);
+  });
+});
+
+test("ohne eingerichtete Anbieter fehlen die Buttons für Google und GitHub", async ({ page }) => {
+  await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Anmelden", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Google|GitHub/ })).toHaveCount(0);
+});
+
+test("Anmeldung gilt 30 Tage oder nur bis zum Schließen des Browsers", async ({ page }) => {
+  const email = await confirmedAccount();
+  const expiry = async () => (await page.context().cookies()).find(({ name }) => name.endsWith("session_token"))!.expires;
+  await login(page, email);
+  await expectSignedIn(page);
+  expect((await expiry()) - Date.now() / 1000).toBeGreaterThan(29 * 24 * 60 * 60);
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await page.getByLabel("30 Tage angemeldet bleiben").uncheck();
+  await submitLogin(page, email);
+  await expectSignedIn(page);
+  expect(await expiry()).toBe(-1);
+});
+
+test("Passwort lässt sich anzeigen und wieder verbergen", async ({ page }) => {
+  await page.goto("/login");
+  const field = page.getByLabel("Passwort", { exact: true });
+  await page.getByRole("button", { name: "Passwort anzeigen" }).click();
+  await expect(field).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Passwort verbergen" }).click();
+  await expect(field).toHaveAttribute("type", "password");
 });
 
 test.describe("Gestaltung", () => {

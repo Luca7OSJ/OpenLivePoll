@@ -23,7 +23,7 @@ An open-source classroom and workshop tool for live presentations. Hosts prepare
 - Timed quizzes with multiple choice or typed answers, accepted variants, host grading, points for correct and fast answers, and an animated leaderboard
 - Optional music on the projector while a quiz question is open, with bundled [CC0 tracks](public/music/LICENSE.txt) or your own file
 - Moderated Q&A with upvotes, a dedicated slide type, projector spotlight and a revocable guest-moderator link
-- Email-verified host accounts. Participants can join without registering.
+- Email-verified host accounts with optional sign-in through Google and GitHub. Participants can join without registering.
 
 The code is licensed under [AGPL-3.0](LICENSE).
 
@@ -131,7 +131,7 @@ npm run test:restart
 npm run test:load
 ```
 
-To repeat only the account use cases, run `npm run test:accounts`. They cover sign-up, confirmation links, repeated sign-up, password reset, failed mail delivery, sign-in and the email layout, with one test per use case in [`tests/accounts.spec.ts`](tests/accounts.spec.ts). Add a test there when you find another case. `npm test` and CI include them. A run can pause for up to a minute to stay within the app's limit for account emails.
+To repeat only the account use cases, run `npm run test:accounts`. They cover sign-up, confirmation links, repeated sign-up, password reset, failed mail delivery, sign-in, Google and GitHub accounts and the email layout, with one test per use case in [`tests/accounts.spec.ts`](tests/accounts.spec.ts). Add a test there when you find another case. `npm test` and CI include them. A run can pause for up to a minute to stay within the app's limit for account emails.
 
 The tests start their own app processes and SMTP fixtures. Playwright uses ports 11025 and 18025 for those fixtures. Override them with `TEST_SMTP_PORT` and `TEST_INBOX_PORT` if needed. The restart check uses a real PostgreSQL database and verifies concurrent submissions, reconnect state after a process restart, quiz deadlines and cascading deletion. The load check opens 300 HTTP event streams across three rooms and submits 300 answers. It reports p95 slide update latency and checks delivery of the final tally to all 100 participants in the room with results enabled on their devices.
 

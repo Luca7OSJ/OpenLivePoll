@@ -5172,6 +5172,7 @@ test("scores each accepted option in a quiz that allows one answer per person", 
     }
     await screen.goto(`/screen/${id}`);
     await page.getByRole("button", { name: "Erste Folie öffnen", exact: true }).click();
+    await expect(guests[0].getByRole("radio", { name: "Fachartikel", exact: true })).toBeEnabled();
     expect((await guests[0].request.post(`${room}/answers`, { data: { index: 0, value: [0, 1] } })).status()).toBe(400);
     for (const [index, label] of ["Fachartikel", "Konferenzband", "Gerücht"].entries()) {
       await guests[index].getByRole("radio", { name: label, exact: true }).check();
@@ -6217,6 +6218,28 @@ test("authors a short form and keeps complete submissions private to the host", 
     expect(csv).toContain('"Auswertung";"Erfasst";"1";"1";"4";"Themen"');
     expect(csv).toContain('"2028-02-29";"Erfasst";"1";"1";"1";"Wunschtermin"');
   } finally { await audience.close(); }
+});
+
+test("keeps an uploaded image when a field is edited at the same moment", async ({ page }) => {
+  await newHost(page);
+  await page.getByRole("link", { name: "Neue Präsentation" }).click();
+  await page.getByRole("button", { name: "Bildfolie", exact: true }).click();
+  await page.route("**/api/images", (r) => r.fulfill({ status: 201, json: { id: "00000000-0000-4000-8000-000000000001" } }));
+  await page.getByLabel("Bildbeschreibung").evaluate((field: HTMLInputElement) => {
+    const json = Response.prototype.json;
+    Response.prototype.json = async function () {
+      const body = await json.call(this);
+      if (!this.url.endsWith("/api/images")) return body;
+      void (async () => {
+        for (let i = 0; i < 20; i++) await null;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "Beschreibung");
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      })();
+      return body;
+    };
+  });
+  await page.getByRole("region", { name: "Aktuelle Folie bearbeiten" }).locator('input[type="file"]').setInputFiles({ name: "a.png", mimeType: "image/png", buffer: Buffer.from("x") });
+  await expect(page.getByRole("img", { name: "Beschreibung" })).toHaveCount(1);
 });
 
 test("uploads private images, preserves image coordinates and reveals pin results", async ({ page, browser }) => {

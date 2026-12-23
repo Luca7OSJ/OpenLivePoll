@@ -5,16 +5,22 @@ import { config } from "./config";
 import { db } from "./db";
 import { sendMail } from "./mail";
 import { account, session, user, verification } from "./schema";
+import { socialProviders } from "./social-providers";
+import { signInProviderNames, type SignInProvider } from "../shared/site";
 
 const ignore = "Du hast das nicht angefordert? Dann kannst du diese E-Mail ignorieren.";
 
 // The sign-up response stays identical for new and existing addresses. Only the mailbox owner learns about the account.
-async function handleRepeatedSignUp(existing: { email: string; emailVerified: boolean }): Promise<void> {
+async function handleRepeatedSignUp(existing: { id: string; email: string; emailVerified: boolean }): Promise<void> {
   if (existing.emailVerified) {
+    const accounts = await db.select({ provider: account.providerId }).from(account)
+      .where(eq(account.userId, existing.id)).orderBy(account.createdAt);
+    const ways = accounts.map(({ provider }) => provider === "credential" ? "deinem bisherigen Passwort"
+      : signInProviderNames[provider as SignInProvider] ?? provider);
     await sendMail(existing.email, {
       subject: "Du hast bereits ein Konto",
       title: "Du hast bereits ein Konto",
-      text: "Mit dieser E-Mail-Adresse besteht bereits ein Konto. Melde dich mit deinem bisherigen Passwort an.",
+      text: `Mit dieser E-Mail-Adresse besteht bereits ein Konto. Melde dich mit ${ways.join(" oder ") || "deinem bisherigen Passwort"} an.`,
       action: { label: "Anmelden", url: `${config.origin}/login` },
       secondary: { label: "Passwort vergessen?", url: `${config.origin}/forgot` },
       ignore,
@@ -38,6 +44,23 @@ export const auth = betterAuth({
     },
   },
   rateLimit: { enabled: true },
+  // Without "Angemeldet bleiben", the session ends with the browser and after one day at the latest.
+  session: { expiresIn: 30 * 24 * 60 * 60 },
+  socialProviders,
+  account: {
+    // An address that was never confirmed may have been registered by someone else, so it is not linked to a provider.
+    accountLinking: { enabled: true, requireLocalEmailVerified: true },
+    updateAccountOnSignIn: false,
+  },
+  databaseHooks: {
+    account: { create: {
+      // The app only needs the identity, so provider tokens are not stored.
+      before: async (created) => ({ data: {
+        ...created, accessToken: null, refreshToken: null, idToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null,
+      } }),
+    } },
+  },
+  onAPIError: { errorURL: `${config.origin}/login?via=unknown` },
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,

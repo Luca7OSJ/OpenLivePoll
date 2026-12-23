@@ -228,11 +228,11 @@ test("gives word cloud terms different colors and directions without overlaps", 
     if (artifacts) await page.screenshot({ path: `${artifacts}/colorful-cloud-${width}.png`, animations: "disabled" });
   }
   await page.setViewportSize({ width: 1280, height: 720 });
-  const looks = await cloud.getByRole("listitem").evaluateAll((words) => words.map((word) => {
+  const looks = () => cloud.getByRole("listitem").evaluateAll((words) => words.map((word) => {
     const { color, rotate } = getComputedStyle(word);
     return { color, rotate };
   }));
-  expect(new Set(looks.map(({ color }) => color)).size).toBe(8);
-  expect(new Set(looks.map(({ rotate }) => rotate)).size).toBeGreaterThanOrEqual(3);
-  expect(["0deg", "none"]).toContain(looks[0].rotate);
+  await expect.poll(async () => new Set((await looks()).map(({ rotate }) => rotate)).size).toBeGreaterThanOrEqual(3);
+  expect(new Set((await looks()).map(({ color }) => color)).size).toBe(8);
+  expect(["0deg", "none"]).toContain((await looks())[0].rotate);
 });

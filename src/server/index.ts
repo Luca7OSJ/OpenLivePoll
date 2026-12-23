@@ -87,6 +87,7 @@ app.get("/api/config", (_req, res) => {
     legal: config.APP_LEGAL_URL,
     contact: config.APP_CONTACT_EMAIL,
     analytics: config.GA_MEASUREMENT_ID,
+    signIn: config.signInProviders,
   });
 });
 
