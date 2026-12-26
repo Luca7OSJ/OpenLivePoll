@@ -51,16 +51,16 @@ export function previewLeaderboard(slides: Slide[], before: number, answers: Rec
   const total = (indices: number[], points: (index: number, position: number) => number) =>
     indices.reduce((sum, index, position) => sum + points(index, position), 0);
   const guests = showExample ? exampleGuests.map((scores, guest) => ({
-    name: `Gast ${guest + 1}`, points: (_: number, position: number) => scores[position % scores.length],
+    number: guest + 1, name: `Gast ${guest + 1}`, points: (_: number, position: number) => scores[position % scores.length],
   })) : [];
   if (quizzes.some((index) => answers[index] !== undefined)) guests.push({
-    name: "Testteilnahme", points: (index) => isCorrectQuizAnswer(slides[index], answers[index]) ? maxQuizPoints : 0,
+    number: exampleGuests.length + 1, name: "Testteilnahme", points: (index) => isCorrectQuizAnswer(slides[index], answers[index]) ? maxQuizPoints : 0,
   });
-  const results = guests.map(({ name, points }) => ({ name, score: total(quizzes, points), previousScore: total(earlier, points) }));
+  const results = guests.map(({ number, name, points }) => ({ number, name, score: total(quizzes, points), previousScore: total(earlier, points) }));
   const scores = results.map(({ score }) => score);
   const previousScores = results.map(({ previousScore }) => previousScore);
-  return results.sort((a, b) => b.score - a.score).map(({ name, score, previousScore }) => ({
-    name, score, place: quizPlace(scores, score),
+  return results.sort((a, b) => b.score - a.score).map(({ number, name, score, previousScore }) => ({
+    number, name, score, place: quizPlace(scores, score),
     previous: earlier.length ? { score: previousScore, place: quizPlace(previousScores, previousScore) } : undefined,
   }));
 }

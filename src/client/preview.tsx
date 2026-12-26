@@ -20,6 +20,9 @@ import { ParticipantInfo } from "./participant-info";
 import { defaultResponseVoting, rankResponseVotes, type ResponseVoteAllocation, type ResponseVotingState } from "../shared/response-voting";
 import { ResponseBallot, ResponseVoteResults, responseVotingLabel } from "./response-voting";
 import { QuizLeaderboard } from "./quiz-leaderboard";
+import { PlayerWall } from "./participant-names";
+
+const examplePlayers = [{ number: 1, name: "Mia" }, { number: 2, name: "Quizfuchs" }, { number: 3 }, { number: 4, name: "Team Blau" }];
 
 type PracticeResponseVoting = ResponseVotingState & { candidates: NonNullable<ResponseVotingState["candidates"]> };
 
@@ -220,6 +223,7 @@ export function DeckPreview({ deck, start, back }: {
           {slide.type === "text" && <p className="slide-body">{slide.body}</p>}
           {slide.type === "video" && <SlideVideo key={index} videoUrl={slide.videoUrl} title={slide.title} />}
           {slide.type === "instructions" && <InvitationDetails />}
+          {slide.type === "quiz-lobby" && <PlayerWall players={examplePlayers} />}
           {slide.type === "leaderboard" && <QuizLeaderboard key={`${index}:${showExample}`} entries={leaderboard} animate />}
           {slide.type === "qa" && !spotlight && <p>Freigegebene Fragen erscheinen hier.</p>}
           {slide.type === "compare" && (policy === "private" ? <p className="stage-note">Die Ergebnisse sind nur für den Host sichtbar.</p>
@@ -257,6 +261,7 @@ export function DeckPreview({ deck, start, back }: {
               ? <SlideVideo key={index} videoUrl={slide.videoUrl} title={slide.title} /> : <VideoAudienceNote />)}
             {slide.type === "instructions" && <p>Du bist schon dabei.</p>}
             {slide.type === "leaderboard" && <QuizLeaderboard key={`${index}:${showExample}`} entries={leaderboard} animate />}
+            {slide.type === "quiz-lobby" && <p className="stage-note">Gleich geht es los.</p>}
             {slide.type === "compare" && <ComparisonAudienceNote />}
             {ballot?.phase === "voting" && <ResponseBallot key={index} voting={ballot} pending={false}
               save={async (_previous, allocation) => { saveResponseAllocation(allocation); return true; }} />}

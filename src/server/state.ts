@@ -1,6 +1,6 @@
 import { and, count, countDistinct, desc, eq, inArray, sql } from "drizzle-orm";
 import { readFormAnswer } from "../shared/form-fields";
-import { adjacentPresentationSlide, answerEntryLimit, audienceSlide, canGroupBySlide, comparisonSource, defaultSettings, isPoll, isQuiz, isTextResponseSlide, normalizeWord, preferredResultGroupSource, quizPlace, resultGroupSources, resultPolicy, supportsResultGroups, withoutSpeakerNotes, type ComparisonResult, type LiveState, type QuizResult, type ResultGroup, type Slide, type TextQuizAnswerGroup } from "../shared/model";
+import { adjacentPresentationSlide, answerEntryLimit, audienceSlide, canGroupBySlide, comparisonSource, defaultSettings, isPoll, isQuiz, isTextResponseSlide, normalizeWord, participantLabel, participantNameMode, preferredResultGroupSource, quizPlace, resultGroupSources, resultPolicy, supportsResultGroups, withoutSpeakerNotes, type ComparisonResult, type LiveState, type QuizResult, type ResultGroup, type Slide, type TextQuizAnswerGroup } from "../shared/model";
 import { summarizeGrid, summarizeGuess, summarizePins, summarizePoints, summarizeRanking, summarizeScale } from "../shared/poll-results";
 import { defaultResponseVoting, rankResponseVotes, type ResponseVotingState } from "../shared/response-voting";
 import { db, type Transaction } from "./db";
@@ -165,30 +165,30 @@ export async function roomQuestions(tx: Transaction, id: string, includeHidden: 
 
 const earnedPoints = sql<number>`case when ${answers.correct} then coalesce(${answers.speedPoints}, 1) else 0 end`;
 
-async function quizLeaderboard(tx: Transaction, id: string, indices?: number[], earlier: number[] = []): Promise<QuizResult[]> {
+async function quizLeaderboard(tx: Transaction, id: string, indices?: number[], earlier: number[] = [], named = true): Promise<QuizResult[]> {
   if (indices?.length === 0) return [];
   const score = sql<number>`coalesce(sum(${earnedPoints}), 0)`.mapWith(Number);
   const previousScore = earlier.length
     ? sql<number>`coalesce(sum(${earnedPoints}) filter (where ${inArray(answers.slideIndex, earlier)}), 0)`.mapWith(Number) : sql<number>`0`.mapWith(Number);
-  const results = await tx.select({ number: participants.number, score, previousScore }).from(participants)
+  const results = await tx.select({ number: participants.number, name: participants.name, score, previousScore }).from(participants)
     .leftJoin(answers, and(eq(answers.participantKey, participants.key), eq(answers.roomId, id),
       indices ? inArray(answers.slideIndex, indices) : undefined))
-    .where(eq(participants.roomId, id)).groupBy(participants.number)
+    .where(eq(participants.roomId, id)).groupBy(participants.number, participants.name)
     .having(indices ? sql`count(${answers.id}) > 0` : undefined)
     .orderBy(desc(score), participants.number);
   const scores = results.map(({ score }) => score);
   const previousScores = results.map(({ previousScore }) => previousScore);
-  return results.slice(0, 10).map(({ number, score, previousScore }) => ({
-    name: `Gast ${number}`, score, place: quizPlace(scores, score),
+  return results.slice(0, 10).map(({ number, name, score, previousScore }) => ({
+    number, name: participantLabel({ number, name: named && name || undefined }), score, place: quizPlace(scores, score),
     previous: earlier.length ? { score: previousScore, place: quizPlace(previousScores, previousScore) } : undefined,
   }));
 }
 
-export function leaderboardBefore(tx: Transaction, room: Room, index: number) {
+export function leaderboardBefore(tx: Transaction, room: Room, index: number, named = true) {
   const { slides } = room.content;
   const quizzesBefore = (end: number) => slides.slice(0, end).flatMap(({ type }, position) => isQuiz(type) ? [position] : []);
   const last = slides.findLastIndex(({ type }, position) => type === "leaderboard" && position < index);
-  return quizLeaderboard(tx, room.id, quizzesBefore(index), quizzesBefore(Math.max(0, last)));
+  return quizLeaderboard(tx, room.id, quizzesBefore(index), quizzesBefore(Math.max(0, last)), named);
 }
 
 export async function getState(id: string, access: Access, requestedSlide?: number): Promise<LiveState> {
@@ -254,6 +254,13 @@ export async function getState(id: string, access: Access, requestedSlide?: numb
       participants: count(),
       respondents: showResponseProgress ? sql<number>`(${respondents})`.mapWith(Number) : sql<null>`null`,
     }).from(participants).where(eq(participants.roomId, id)) : [];
+    const nameMode = finished || moderator ? undefined : participantNameMode(room.content);
+    const [self] = nameMode && access.viewer === "guest" ? await tx.select({ number: participants.number, name: participants.name })
+      .from(participants).where(and(eq(participants.roomId, id), eq(participants.key, access.key))) : [];
+    const showsPlayers = host ? nameMode !== undefined : screen && (slide?.type === "quiz-lobby"
+      || (nameMode !== undefined && !slide && !survey && room.content.slides.some(({ type }) => isQuiz(type))));
+    const everyone = showsPlayers && !finished ? (await tx.select({ number: participants.number, name: participants.name }).from(participants)
+      .where(eq(participants.roomId, id)).orderBy(participants.number)).map(({ number, name }) => ({ number, name: name ?? undefined })) : undefined;
     const allQuestions = (await roomQuestions(tx, id, host || moderator, access.viewer === "guest" ? access.key : undefined))
       .filter(({ slideIndex }) => requiredIndex === undefined || slideIndex === null || slideIndex <= requiredIndex)
       .map(({ slideIndex, ...question }) => ({
@@ -312,6 +319,8 @@ export async function getState(id: string, access: Access, requestedSlide?: numb
       answerPoints: revealed && isQuiz(slide?.type) ? submitted?.points : undefined,
       ownPin: typeof ownX === "number" && typeof ownY === "number" ? { x: ownX, y: ownY } : undefined,
       participantCount: attendance?.participants,
+      participant: self && nameMode ? { mode: nameMode, number: self.number, name: self.name ?? undefined } : undefined,
+      participants: everyone,
       respondentCount: attendance?.respondents ?? undefined,
       ...extra,
       textFilterActive: host && isTextResponseSlide(slide) && !!room.content.settings?.textFilter?.length || undefined,

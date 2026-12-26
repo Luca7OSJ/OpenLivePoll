@@ -54,6 +54,7 @@ export const presentationTemplates = [
     id: "learning",
     description: "Wissen abfragen, das eigene Verständnis einschätzen und offene Fragen besprechen.",
     deck: { title: "Lernstand und Quiz", slides: [
+      { type: "quiz-lobby", title: "Gleich startet das Quiz" },
       slideTemplatesByUse.quiz.slide, slideTemplatesByUse.understanding.slide, slideTemplatesByUse.questions.slide,
     ] },
   },

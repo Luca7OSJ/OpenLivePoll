@@ -5,8 +5,8 @@ import { answers, wordEntries } from "./schema";
 export async function readResponses(tx: Transaction, roomId: string, index?: number, { includeWords = true, byPublication = false } = {}) {
   const filter = and(eq(answers.roomId, roomId), index === undefined ? undefined : eq(answers.slideIndex, index));
   const rows = await tx.select({
-    id: answers.id, index: answers.slideIndex, choice: answers.choice, selections: answers.selections, body: answers.body, status: answers.status,
-    correct: answers.correct, participantKey: answers.participantKey,
+    id: answers.id, index: answers.slideIndex, choice: answers.choice, selections: answers.selections, body: answers.body, status: answers.status, entryIndex: answers.entryIndex,
+    correct: answers.correct, speedPoints: answers.speedPoints, participantKey: answers.participantKey,
   }).from(answers).where(filter).orderBy(answers.slideIndex,
     ...(byPublication ? [sql`${answers.publishedAt} asc nulls first`] : []), answers.id);
   const entries = includeWords ? await tx.select({

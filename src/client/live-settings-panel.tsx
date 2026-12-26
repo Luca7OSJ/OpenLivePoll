@@ -49,6 +49,12 @@ export function LiveSettingsPanel({ id, hidden, settings, paceSelect, showTextFi
           onChange={(event) => change({ moderateQuestions: event.target.checked })} />
         Fragen vor dem Veröffentlichen prüfen
       </label>
+      <label className="inline-check">
+        <input type="checkbox" checked={settings.participantNames === true}
+          onChange={(event) => change({ participantNames: event.target.checked || undefined })} />
+        Namen der Teilnehmenden abfragen
+      </label>
+      {settings.participantNames && <p className="field-note">Vor der ersten Antwort ist ein Name nötig. Du siehst ihn nach der Sitzung bei allen Antworten. Teilnehmende werden darauf hingewiesen. Geteilte Ergebnisse zeigen keine Namen.</p>}
       {settings.pace === "survey" && <label className="inline-check">
         <input type="checkbox" checked={settings.sharedDevice === true}
           onChange={(event) => change({ sharedDevice: event.target.checked })} />

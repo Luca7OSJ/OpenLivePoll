@@ -20,6 +20,8 @@ import { folderRoutes } from "./folders";
 import { handleError, hostId, HttpError, readId } from "./http";
 import { sendImage, uploadImage, uploadImageBatch } from "./images";
 import { updateLiveQuestionText } from "./live-question-text";
+import { deckWorkbook, getParticipantResults, sendWorkbook, sessionWorkbook } from "./participant-results";
+import { resetParticipantName, setParticipantName } from "./participants";
 import { changeReaction } from "./reactions";
 import { saveResponseVotes } from "./response-voting";
 import { resetRoomAnswers } from "./reset-answers";
@@ -127,7 +129,7 @@ app.post("/api/live/join", limit(600, 60000), joinRoom);
 app.post("/api/live/:room/join", limit(600, 60000), joinRoom);
 
 const viewers = z.enum(["guest", "host", "screen", "moderator"]);
-const slideIndex = z.string().regex(/^\d{1,2}$/u).transform(Number).pipe(z.number().int().min(0).max(maxDeckSlides - 1));
+const slideIndex = z.string().regex(/^\d{1,3}$/u).transform(Number).pipe(z.number().int().min(0).max(maxDeckSlides - 1));
 const requestedSlide = slideIndex.optional();
 const finishingImage = z.object({
   slide: slideIndex, ticket: answerTicketSchema, entry: z.coerce.number().int().min(0).max(maxOpenResponses - 1).default(0),
@@ -203,6 +205,15 @@ app.get("/api/live/:room/results.csv", async (req, res) => {
   const csv = await sessionReport(readId(req.params.room), owner);
   res.type("text/csv").attachment("sitzungsergebnisse.csv").send(csv);
 });
+app.get("/api/live/:room/participant-results", limit(60, 60000), async (req, res) => {
+  res.json(await getParticipantResults(readId(req.params.room), await hostId(req)));
+});
+app.get("/api/live/:room/results.xlsx", limit(30, 60000), async (req, res) => {
+  sendWorkbook(res, "sitzungsergebnisse.xlsx", await sessionWorkbook(readId(req.params.room), await hostId(req)));
+});
+app.get("/api/decks/:deck/results.xlsx", limit(30, 60000), async (req, res) => {
+  sendWorkbook(res, "ergebnisse-alle-sitzungen.xlsx", await deckWorkbook(readId(req.params.deck), await hostId(req)));
+});
 app.get("/api/live/:room/print", limit(30, 60000), async (req, res) => {
   res.json(await getPrintReport(readId(req.params.room), req, await hostId(req)));
 });
@@ -224,6 +235,16 @@ app.post("/api/live/:room/answers", limit(1500, 60000), async (req, res) => {
   const id = readId(req.params.room);
   const access = guestAccess(req, id);
   await saveAnswer(id, access, req.body);
+  res.sendStatus(204);
+});
+app.patch("/api/live/:room/participant", limit(600, 60000), async (req, res) => {
+  const id = readId(req.params.room);
+  await setParticipantName(id, guestAccess(req, id), req.body);
+  res.sendStatus(204);
+});
+app.post("/api/live/:room/participants/:number/reset-name", async (req, res) => {
+  const number = z.coerce.number().int().positive().max(100_000).parse(req.params.number);
+  await resetParticipantName(readId(req.params.room), await hostId(req), number);
   res.sendStatus(204);
 });
 app.post("/api/live/:room/next-participant", limit(600, 60000), async (req, res) => {
@@ -306,7 +327,7 @@ app.get("/mail-logo.png", (_req, res) => {
   res.set("Cross-Origin-Resource-Policy", "cross-origin").sendFile("mail-logo.png", { root: client });
 });
 app.use(express.static(client, { index: false, maxAge: 0 }));
-app.get(["/results/:room", "/results/:room/print", "/host/:room/print"], (_req, res) => {
+app.get(["/results/:room", "/results/:room/print", "/host/:room/print", "/host/:room/participants"], (_req, res) => {
   res.set("X-Robots-Tag", "noindex, nofollow").sendFile("index.html", { root: client });
 });
 app.get("/{*path}", (_req, res) => res.sendFile("index.html", { root: client }));

@@ -35,6 +35,7 @@ const descriptions = {
   grid: "Optionen nach zwei Kriterien bewerten und vergleichen.",
   pin: "Eine Stelle auf einem Bild markieren.",
   guess: "Eine Zahl schätzen und die Lösung gemeinsam aufdecken.",
+  "quiz-lobby": "Vor dem Quiz zeigen, wer schon dabei ist.",
   quiz: "Eine richtige Antwort zählt für die Rangliste.",
   "quiz-text": "Antwort eintippen und Punkte für die Rangliste sammeln.",
   leaderboard: "Punkte aus den vorangegangenen Quizfragen zeigen.",
@@ -54,7 +55,7 @@ const groups: { title: string; options: PickerOption[] }[] = [
     { type: "pin" }, { type: "form" },
   ] },
   { title: "Bewerten und priorisieren", options: [{ type: "scale" }, { type: "ranking" }, { type: "points" }, { type: "grid" }] },
-  { title: "Quiz und Schätzfragen", options: [{ type: "quiz" }, { type: "quiz-text" }, { type: "leaderboard" }, { type: "guess" }] },
+  { title: "Quiz und Schätzfragen", options: [{ type: "quiz-lobby" }, { type: "quiz" }, { type: "quiz-text" }, { type: "leaderboard" }, { type: "guess" }] },
   { title: "Inhalte und Publikumsfragen", options: [
     { type: "text" }, { type: "image" }, { type: "video" }, { type: "instructions" }, { type: "compare" }, { type: "qa" },
   ] },
@@ -68,6 +69,7 @@ const slideAliases: Partial<Record<SlideType, string>> = {
   ranking: "Priorisierung sortieren Ranking",
   grid: "Matrix 2 x 2 2x2",
   qa: "Q&A Fragen und Antworten",
+  "quiz-lobby": "Warteraum Spitznamen Avatare Teilnehmende",
   instructions: "Einladung Teilnahmelink Instructions",
   compare: "Vergleich vorher nachher Compare",
 };
@@ -140,6 +142,7 @@ export function newSlide(type: SlideType, previous?: Slide, multiple = false): S
     case "text": return { type, ...base, body: "" };
     case "video": return { type, ...base, videoUrl: previous?.type === "video" ? previous.videoUrl : "" };
     case "instructions": return { type, ...base, title: base.title.trim() ? base.title : defaultInstructionsTitle };
+    case "quiz-lobby": return { type, ...base, title: base.title.trim() || "Gleich startet das Quiz" };
     case "leaderboard": return { type, ...base, title: base.title.trim() || slideDetails.leaderboard.label };
     case "compare": return { type, ...base, title: base.title.trim() || "Ergebnisse im Vergleich", sources: [null, null] };
     case "image":
@@ -155,9 +158,10 @@ export function newSlide(type: SlideType, previous?: Slide, multiple = false): S
       results: base.presentation?.results === "private" ? "private" : "manual" }, min: 0, max: 100 };
     case "scale": return { type, ...base, statements: items.length ? [...items] : [""], min: 1, max: 5, allowSkip: false };
     case "quiz": return { type, ...base, options: previous?.type === "quiz-text" ? [previous.acceptedAnswers[0] ?? "", ""] : options,
-      correctIndex: 0, seconds: previous?.type === "quiz-text" ? previous.seconds : 30 };
+      correctIndex: 0, seconds: previous?.type === "quiz-text" ? previous.seconds : 30,
+      scoring: previous?.type === "quiz-text" ? previous.scoring : undefined };
     case "quiz-text": return { type, ...base, acceptedAnswers: [previous?.type === "quiz" ? previous.options[previous.correctIndex] ?? "" : ""],
-      seconds: previous?.type === "quiz" ? previous.seconds : 30 };
+      seconds: previous?.type === "quiz" ? previous.seconds : 30, scoring: previous?.type === "quiz" ? previous.scoring : undefined };
     case "cloud": return { type, ...base, maxWords: 3, reviewResponses };
     case "open": return { type, ...base, reviewResponses,
       maxResponses: previous?.type === "open" ? previous.maxResponses : defaultOpenResponses,
@@ -320,7 +324,7 @@ export function SlideAuthoring({ slide, change, changeType, focusRequest, change
 }) {
   const question = useRef<HTMLTextAreaElement>(null);
   const [infoOpen, setInfoOpen] = useState(Boolean(slide.participantInfo));
-  const contentSlide = slide.type === "text" || slide.type === "image" || slide.type === "video" || slide.type === "instructions" || slide.type === "leaderboard";
+  const contentSlide = slide.type === "text" || slide.type === "image" || slide.type === "video" || slide.type === "instructions" || slide.type === "quiz-lobby" || slide.type === "leaderboard";
   const titleLabel = contentSlide || slide.type === "form" || slide.type === "compare" ? "Folientitel" : "Frage";
   const visibility = slide.type === "guess" && slide.presentation?.results !== "private" ? "manual"
     : slide.presentation?.results ?? (slide.type === "compare" ? "live" : "inherit");
@@ -369,6 +373,7 @@ export function SlideAuthoring({ slide, change, changeType, focusRequest, change
         answerSeconds={configuredAnswerSeconds(slide, survey ? "survey" : "host")}
         editChoiceOption={slide.type === "choice" ? (index) => itemInputs.current[index]?.focus() : undefined} />}
       {slide.type === "instructions" && <InvitationDetails />}
+      {slide.type === "quiz-lobby" && <p className="canvas-note">Zeigt Raumcode, Spitznamen und Avatare aller Anwesenden. Beim Weiterblättern startet die erste Quizfrage.</p>}
       {slide.type === "leaderboard" && <p className="canvas-note">Zeigt die bis hier erreichten Quizpunkte.</p>}
       {slide.type === "video" && <VideoAuthoring slide={slide} change={change} />}
       {slide.type === "compare" && comparison && <ComparisonSources slide={slide} {...comparison} />}
@@ -411,7 +416,13 @@ export function SlideAuthoring({ slide, change, changeType, focusRequest, change
       {(slide.type === "quiz" || slide.type === "quiz-text") && <label>Countdown in Sekunden (10–120)
         <input type="number" min={10} max={120} value={slide.seconds || ""}
           onChange={(event) => change({ ...slide, seconds: Number(event.target.value) })} />
-        <span className="field-note">Startet beim Öffnen der Folie. Eine richtige Antwort bringt {maxQuizPoints / 2} bis {maxQuizPoints} Punkte, je schneller, desto mehr.</span>
+        <span className="field-note">Startet beim Öffnen der Folie.</span>
+      </label>}
+      {(slide.type === "quiz" || slide.type === "quiz-text") && <label>Punkte
+        <select value={slide.scoring ?? "speed"} onChange={(event) => change({ ...slide, scoring: event.target.value === "fixed" ? "fixed" : undefined })}>
+          <option value="speed">Nach Tempo ({maxQuizPoints / 2} bis {maxQuizPoints})</option>
+          <option value="fixed">Fest ({maxQuizPoints})</option>
+        </select>
       </label>}
       {poll && !isQuiz(slide.type) && !survey && <label>Antwortzeit beim Öffnen
         <select value={slide.presentation?.answerSeconds ?? ""} onChange={(event) => {

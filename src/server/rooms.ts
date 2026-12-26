@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 
 import { and, count, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import type { Request, Response } from "express";
 import { z } from "zod";
-import { adjacentPresentationSlide, choiceResultSettingsSchema, deckSchema, defaultSettings, isPoll, isQuiz, isRequiredSurveyQuestion, openingSeconds, openResponseLayouts, resultPolicy, showsResults, supportsDeviceResults, surveyContextHeader, type FinishingAnswer, type Slide, type SlideState, type Viewer } from "../shared/model";
+import { adjacentPresentationSlide, choiceResultSettingsSchema, deckSchema, defaultSettings, isPoll, isQuiz, isRequiredSurveyQuestion, maxDeckSlides, openingSeconds, openResponseLayouts, resultPolicy, showsResults, supportsDeviceResults, surveyContextHeader, type FinishingAnswer, type Slide, type SlideState, type Viewer } from "../shared/model";
 import { config } from "./config";
 import { db, type Executor, type Transaction } from "./db";
 import { HttpError, hostId } from "./http";
@@ -103,7 +103,7 @@ async function addParticipant(tx: Transaction, roomId: string, key: string) {
 }
 
 export async function readParticipant(executor: Executor, room: string, key: string) {
-  const [participant] = await executor.select({ handoffId: participants.handoffId }).from(participants)
+  const [participant] = await executor.select({ handoffId: participants.handoffId, name: participants.name }).from(participants)
     .where(and(eq(participants.roomId, room), eq(participants.key, key)));
   if (!participant) throw new HttpError(403, "Tritt dieser Sitzung mit ihrem Raumcode bei.");
   return participant;
@@ -322,8 +322,8 @@ const controlSchema = z.object({
   action: z.enum(["next", "previous", "jump", "close", "open", "reveal", "hide", "show-choice-solution", "hide-choice-solution",
     "start-quiz", "start-response-voting", "finish-response-voting", "timer", "cancel-timer", "pause-questions", "resume-questions",
     "toggle-join-code", "show-instructions", "hide-instructions", "set-response-layout", "set-choice-results", "end"]),
-  index: z.number().int().min(-1).max(49),
-  target: z.number().int().min(0).max(49).optional(),
+  index: z.number().int().min(-1).max(maxDeckSlides - 1),
+  target: z.number().int().min(0).max(maxDeckSlides - 1).optional(),
   seconds: z.number().int().min(10).max(120).optional(),
   responseLayout: z.enum(openResponseLayouts).optional(),
   choiceResults: choiceResultSettingsSchema.optional(),

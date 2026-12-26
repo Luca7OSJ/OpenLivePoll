@@ -96,7 +96,7 @@ async function resultSlide(tx: Transaction, room: Room, index: number, owner = f
   const aggregates = isPoll(slide.type) && slide.type !== "form" && (!protectedResult || revealed)
     ? await currentResults(tx, room, slide, false, index) : undefined;
   const comparison = slide.type === "compare" && revealed ? await readComparison(tx, room, index) : undefined;
-  const leaderboard = slide.type === "leaderboard" ? await leaderboardBefore(tx, room, index) : undefined;
+  const leaderboard = slide.type === "leaderboard" ? await leaderboardBefore(tx, room, index, owner) : undefined;
   const visibleQuestions = slide.type === "qa" ? await roomQuestions(tx, room.id, false, undefined, index) : undefined;
   const reactionTotals = room.content.settings?.reactions?.length ? await readReactionTotals(tx, room.id, index) : undefined;
   return {

@@ -15,6 +15,7 @@ import { imageSource, imageUrl, PinAnswer, PinResults, SlidePicture } from "./im
 import { ChoiceResults, ChoiceSolution } from "./choice-results";
 import { ChoiceChartSettings } from "./choice-chart-settings";
 import { QuizFeedback } from "./quiz-feedback";
+import { HostParticipants, ParticipantNameForm, PlayerWall } from "./participant-names";
 import { ProjectorMusic } from "./quiz-music";
 import { ProjectorControls } from "./projector-controls";
 import { QuizLeaderboard } from "./quiz-leaderboard";
@@ -120,7 +121,7 @@ export function GuestRoom() {
   const { room = "" } = useParams();
   const [params] = useSearchParams();
   const index = params.get("slide");
-  const selected = index !== null && /^\d{1,2}$/u.test(index) && Number(index) < maxDeckSlides ? index : undefined;
+  const selected = index !== null && /^\d{1,3}$/u.test(index) && Number(index) < maxDeckSlides ? index : undefined;
   return <LiveRoom key={room} id={room} view="guest" review={selected} surveyComplete={params.get("done") === "1"} />;
 }
 
@@ -302,6 +303,8 @@ function LiveRoom({ id, view, review, surveyComplete }: { id: string; view: View
   const finished = state.phase === "ended";
   const { slide, resultGroupSources } = state;
   const poll = isPoll(state.slide?.type);
+  const self = current?.participant;
+  const nameGate = Boolean(self && self.mode === "required" && !self.name);
   const imageAccess = state.answerTicket ? {
     index: state.index, ticket: state.answerTicket.token, entry: state.ownCloudWords?.length ?? state.openAnswerCount,
   } : undefined;
@@ -359,21 +362,28 @@ function LiveRoom({ id, view, review, surveyComplete }: { id: string; view: View
         <div className={host ? "host-columns" : "live-column"}>
           <div className="live-main">
             {finished && !reviewing && <Ending state={state} guest={guest} />}
-            {state.phase === "lobby" && !spotlight && (guest ? <div className="live-panel lobby-guest" {...design}>
+            {state.phase === "lobby" && !spotlight && !nameGate && (guest ? <div className="live-panel lobby-guest" {...design}>
               <IconBroadcast className="entry-icon" size={25} aria-hidden="true" /><h1>{state.title}</h1>
               <p>Du bist im Warteraum. Die Präsentation beginnt, sobald der Host die erste Folie öffnet.</p>
             </div> : state.code && <section className="live-panel" {...design}>
               <span className="slide-tag"><IconDoorEnter size={17} aria-hidden="true" /> {state.survey ? "Teilnahme im eigenen Tempo" : "Warteraum"}</span>
               <h2 className="stage-title">{state.title}</h2>
-              <InvitationDetails key={state.code} code={state.code} joinPath={joinPath} copyLink={host} />
+              <div className={screen && state.participants ? "player-lobby" : undefined}>
+                <InvitationDetails key={state.code} code={state.code} joinPath={joinPath} copyLink={host} />
+                {screen && state.participants && <PlayerWall players={state.participants} />}
+              </div>
             </section>)}
             {spotlight && <Spotlight question={spotlight} design={state.design} />}
             {instructionCode && <section className="live-panel" aria-label="Teilnahmehinweise" {...design}>
               <h1 className="stage-title">{defaultInstructionsTitle}</h1>
               <InvitationDetails key={instructionCode} code={instructionCode} joinPath={joinPath} />
             </section>}
-            {surveyLoading && <Loading label="Folie wird geladen …" />}
-            {surveyDone && !surveyLoading && <section className="live-panel ending" {...design}>
+            {nameGate && self && <>
+              <h1 className="stage-title">{state.title}</h1>
+              <ParticipantNameForm participant={self} gate pending={pending} action={action} />
+            </>}
+            {surveyLoading && !nameGate && <Loading label="Folie wird geladen …" />}
+            {surveyDone && !surveyLoading && !nameGate && <section className="live-panel ending" {...design}>
               <h1 ref={guestHeading} tabIndex={-1}>Danke für deine Teilnahme</h1>
               <p>{state.title}</p>
               <div className="actions">
@@ -386,7 +396,7 @@ function LiveRoom({ id, view, review, surveyComplete }: { id: string; view: View
                 </Link>}
               </div>
             </section>}
-            {(state.phase === "slide" || reviewing) && state.slide && !spotlight && !instructionCode && !surveyLoading && !surveyDone && <section
+            {(state.phase === "slide" || reviewing) && state.slide && !spotlight && !instructionCode && !surveyLoading && !surveyDone && !nameGate && <section
               className={state.slide.type === "video" ? "live-panel video-stage" : "live-panel"} {...stageDesign} {...slideLayout(state.slide)}>
               <div className="stage-top">
                 <span className="slide-tag"><SlideIcon type={state.slide.type} /> {slideDetails[state.slide.type].label}</span>
@@ -425,6 +435,10 @@ function LiveRoom({ id, view, review, surveyComplete }: { id: string; view: View
               {state.slide.type === "instructions" && (guest ? <p>Du bist schon dabei.</p> : state.code
                 ? <InvitationDetails key={state.code} code={state.code} joinPath={joinPath} copyLink={host} />
                 : <p>Der Raumcode ist abgelaufen.</p>)}
+              {state.slide.type === "quiz-lobby" && (guest ? <p className="stage-note">Gleich geht es los.</p> : <div className={screen && state.code ? "player-lobby" : undefined}>
+                {screen && state.code && <InvitationDetails key={state.code} code={state.code} joinPath={joinPath} />}
+                {!reviewing && <PlayerWall players={state.participants ?? []} />}
+              </div>)}
               {state.slide.type === "qa" && <p className="stage-note">{guest ? state.questionsOpen ? "Hier kannst du eine Frage einreichen oder für andere Fragen abstimmen." :
                 "Neue Publikumsfragen sind aktuell geschlossen." :
                 state.spotlight ? "Die ausgewählte Frage wird auf dem Beamer gezeigt." : "Die nächste offene Frage erscheint hier, sobald eine Frage freigegeben ist."}</p>}
@@ -475,7 +489,7 @@ function LiveRoom({ id, view, review, surveyComplete }: { id: string; view: View
               {state.reactionOptions?.length ? <ReactionButtons options={state.reactionOptions} selected={state.ownReactions ?? []}
                 pending={pending} change={(kind, selected) => void action("/reactions", "POST", { index: state.index, kind, selected })} /> : null}
               {state.reactionTotals && <ReactionTotals totals={state.reactionTotals} />}
-              {screen && state.code && state.slide.type !== "instructions" && <div className="screen-code">Mitmachen <strong>{state.code}</strong></div>}
+              {screen && state.code && state.slide.type !== "instructions" && state.slide.type !== "quiz-lobby" && <div className="screen-code">Mitmachen <strong>{state.code}</strong></div>}
               {surveyNav && <SurveyNavigation state={surveyNav} index={state.index} pending={pending}
                 skipping={poll && state.acceptsAnswers && !state.submitted} />}
             </section>}
@@ -501,6 +515,7 @@ function LiveRoom({ id, view, review, surveyComplete }: { id: string; view: View
             </details>}
             {host && finished && state.deckId && <div className="actions">
               {!reviewing && <Link className="button primary" to="?slide=0"><IconHistory size={17} aria-hidden="true" /> Ergebnisse ansehen</Link>}
+              <Link className="button outline" to={`/host/${id}/participants`}><IconUsers size={17} aria-hidden="true" /> Ergebnisse pro Person</Link>
               <Link className="button outline" to={`/host/${id}/print`}>Druckansicht</Link>
               <Link className="button outline" to={`/decks/${state.deckId}/sessions`}>Sitzungsverlauf</Link>
               <a className="button outline" href={`/api/live/${id}/results.csv`}><IconDownload size={17} aria-hidden="true" /> CSV herunterladen</a>
@@ -512,6 +527,7 @@ function LiveRoom({ id, view, review, surveyComplete }: { id: string; view: View
             {host && !finished && state.moderation && <AnswerModeration key={state.index}
               entries={state.moderation} index={state.index} pending={pending} action={action}
               cloud={state.slide?.type === "cloud"} reviewFirst={needsResponseReview(state.slide)} filterActive={state.textFilterActive} />}
+            {host && state.participants && <HostParticipants participants={state.participants} pending={pending} action={action} />}
             {host && <div id="room-moderation" tabIndex={-1}>
               {state.spotlight && <p className="spotlight-status">Auf dem Beamer: <strong>{state.spotlight.body}</strong></p>}
               {state.questionsConfigured && !finished && <button className="button outline small moderation-pause" disabled={pending}
@@ -521,7 +537,9 @@ function LiveRoom({ id, view, review, surveyComplete }: { id: string; view: View
               <ModerationQueue state={state} enabled={!finished} pending={pending} action={action} />
               {!finished && <ModeratorInvite id={id} active={Boolean(state.moderatorLinked)} refresh={live.refresh.current} />}
             </div>}
-            {guest && current && !surveyLoading && !surveyDone && <GuestQuestions state={current} pending={pending} action={action} />}
+            {guest && self && !nameGate && !surveyLoading && !surveyDone && <ParticipantNameForm participant={self} pending={pending} action={action}
+              waiting={current?.phase === "lobby" || current?.slide?.type === "quiz-lobby"} />}
+            {guest && current && !nameGate && !surveyLoading && !surveyDone && <GuestQuestions state={current} pending={pending} action={action} />}
           </aside>}
         </div>}
     </main>
@@ -590,7 +608,7 @@ function HostControls({ state, pending, control, reset, setResponseLayout }: {
       {state.canGoPrevious && <button className="button outline" disabled={pending} onClick={() => control("previous")}>
         <IconArrowLeft size={17} aria-hidden="true" /> Vorherige Folie</button>}
       {state.canGoNext && <button className="button primary" disabled={pending} onClick={() => control("next")}>
-        {state.phase === "lobby" ? "Erste Folie öffnen" : "Nächste Folie"} <IconArrowRight size={18} aria-hidden="true" /></button>}
+        {state.phase === "lobby" ? "Erste Folie öffnen" : state.slide?.type === "quiz-lobby" ? "Quiz starten" : "Nächste Folie"} <IconArrowRight size={18} aria-hidden="true" /></button>}
       {canShowInstructions && <button type="button" className="button outline" disabled={pending}
         onClick={() => control(state.showInstructions ? "hide-instructions" : "show-instructions")}>
         <IconQrcode size={17} aria-hidden="true" /> {state.showInstructions ? "Teilnahmehinweise ausblenden" : "Teilnahmehinweise zeigen"}
