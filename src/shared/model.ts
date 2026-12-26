@@ -56,6 +56,11 @@ export const maxAcceptedQuizAnswers = 8;
 export const maxQuizAnswerLength = 100;
 export const quizScorings = ["speed", "fixed"] as const;
 export const maxParticipantNameLength = 40;
+export const participantNameSchema = z.object({
+  // Control and invisible formatting characters could disguise a name or break the projector layout.
+  name: z.string().max(400).transform((name) => name.normalize("NFC").replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cn}\s]+/gu, " ").trim())
+    .pipe(z.string().min(1).max(maxParticipantNameLength)),
+});
 export const scaleBounds = { min: -10, max: 10, maxSpan: 10 };
 const scaleValue = z.number().int().min(scaleBounds.min).max(scaleBounds.max);
 export const guessNumber = z.number().min(-1_000_000_000).max(1_000_000_000).multipleOf(0.01);

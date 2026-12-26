@@ -3,7 +3,7 @@ import {
   IconAlien, IconBat, IconButterfly, IconCactus, IconCat, IconDeer, IconDog, IconFish, IconGhost2, IconHorse, IconIceCream,
   IconMushroom, IconPencil, IconPlanet, IconRobot, IconRocket, IconSnowman, IconUfo, IconUserOff, IconUsers,
 } from "@tabler/icons-react";
-import { maxParticipantNameLength, participantLabel, type LiveState, type Participant } from "../shared/model";
+import { maxParticipantNameLength, participantLabel, participantNameSchema, type LiveState, type Participant } from "../shared/model";
 import type { RoomAction } from "./live-questions";
 
 // Lists without a common divisor give the first 136 participants different combinations.
@@ -52,7 +52,7 @@ export function ParticipantNameForm({ participant, waiting = false, gate = false
         ? "Der Host sieht deinen Namen bei deinen Antworten. In einem Quiz steht er auch in der Rangliste auf dem Beamer. Name und Antworten werden spätestens 30 Tage nach dem Ende der Sitzung gelöscht."
         : "Er erscheint auf dem Beamer und in der Quiz-Rangliste. Ohne Spitznamen bist du als Gast dabei."}</p>
       <div className="actions">
-        <button className="button primary" type="submit" disabled={pending || !text.trim()}>{gate ? "Weiter" : "Speichern"}</button>
+        <button className="button primary" type="submit" disabled={pending || !participantNameSchema.safeParse({ name: text }).success}>{gate ? "Weiter" : "Speichern"}</button>
         {draft !== undefined && !gate && !(waiting && !name) && <button className="button quiet" type="button" onClick={() => setDraft(undefined)}>Abbrechen</button>}
       </div>
     </form>}

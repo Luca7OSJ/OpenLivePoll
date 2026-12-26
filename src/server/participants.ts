@@ -1,6 +1,5 @@
 import { and, eq, ne, sql } from "drizzle-orm";
-import { z } from "zod";
-import { maxParticipantNameLength, normalizeWord, participantNameMode, type TextFilterLanguage } from "../shared/model";
+import { maxParticipantNameLength, normalizeWord, participantNameMode, participantNameSchema, type TextFilterLanguage } from "../shared/model";
 import { matchesWordFilter } from "../shared/word-filter";
 import { db } from "./db";
 import { notify } from "./events";
@@ -8,15 +7,10 @@ import { HttpError } from "./http";
 import { ended, lockedRoom, type Access } from "./rooms";
 import { participants } from "./schema";
 
-const nameSchema = z.object({
-  // Control and invisible formatting characters could disguise a name or break the projector layout.
-  name: z.string().max(400).transform((name) => name.normalize("NFC").replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cn}\s]+/gu, " ").trim())
-    .pipe(z.string().min(1).max(maxParticipantNameLength)),
-});
 const nicknameFilter: TextFilterLanguage[] = ["de", "en"];
 
 export async function setParticipantName(id: string, guest: Extract<Access, { viewer: "guest" }>, input: unknown) {
-  const parsed = nameSchema.safeParse(input);
+  const parsed = participantNameSchema.safeParse(input);
   if (!parsed.success) throw new HttpError(400, `Gib einen Namen mit höchstens ${maxParticipantNameLength} Zeichen ein.`);
   const { name } = parsed.data;
   await db.transaction(async (tx) => {
