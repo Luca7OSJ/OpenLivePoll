@@ -1,12 +1,12 @@
 import { and, count, eq, inArray, lt, sql } from "drizzle-orm";
 import { formAnswerSchema, normalizeFormAnswer } from "../shared/form-fields";
-import { answerEntryLimit, defaultSettings, guessNumber, imageCoordinateMax, isCorrectQuizAnswer, isTextResponseSlide, maxChoiceOptions, maxCloudWords, maxDeckSlides, maxGridOptions, maxOpenResponses, maxPointOptions, maxQuizAnswerLength, maxQuizOptions, maxRankedOptions, needsResponseReview, normalizeWord, pointBudget, quizSpeedPoints, scaleBounds, type AnswerValue, type NumericAnswer, type Slide, type TextStatus } from "../shared/model";
+import { answerEntryLimit, defaultSettings, guessNumber, imageCoordinateMax, isCorrectQuizAnswer, isTextResponseSlide, maxChoiceOptions, maxCloudWords, maxDeckSlides, maxGridOptions, maxOpenResponses, maxPointOptions, maxQuizAnswerLength, maxQuizOptions, maxRankedOptions, maxQuizPoints, needsResponseReview, normalizeWord, participantNameMode, pointBudget, quizSpeedPoints, scaleBounds, type AnswerValue, type NumericAnswer, type Slide, type TextStatus } from "../shared/model";
 import { z } from "zod";
 import { db } from "./db";
 import { notify } from "./events";
 import { HttpError } from "./http";
 import { readResponses } from "./response-data";
-import { accepting, answerRound, answerTicketSchema, canFinishAnswer, ended, lockedRoom, participantSlideIndex, questionsOpen, questionVotingOpen, requireEarlierSurveyAnswers, sharesResultsOnDevices, surveySlide, type Access, type ModerationAccess } from "./rooms";
+import { accepting, answerRound, answerTicketSchema, canFinishAnswer, ended, lockedRoom, participantSlideIndex, questionsOpen, questionVotingOpen, readParticipant, requireEarlierSurveyAnswers, sharesResultsOnDevices, surveySlide, type Access, type ModerationAccess } from "./rooms";
 import { answers, participants, questions, rooms, votes, wordEntries } from "./schema";
 import { matchesWordFilter } from "../shared/word-filter";
 
@@ -141,6 +141,9 @@ export async function saveAnswer(id: string, guest: Guest, input: unknown) {
     const available = room.content.settings?.pace === "survey" ? surveySlide(room, index)
       : room.slideIndex === index || canFinishAnswer(room, index, now, guest.key, ticket, entry);
     if (!available || !accepting(room, slide, now, index)) throw new HttpError(409, "Diese Folie nimmt keine Antworten mehr an.");
+    if (participantNameMode(room.content) === "required" && !(await readParticipant(tx, id, guest.key)).name) {
+      throw new HttpError(409, "Gib zuerst deinen Namen an.");
+    }
     const { choices, words } = prepareAnswer(slide, value);
     if (entry > 0) {
       const earlier = await tx.select({ index: answers.entryIndex, body: answers.body }).from(answers)
@@ -164,7 +167,8 @@ export async function saveAnswer(id: string, guest: Guest, input: unknown) {
       status, publishedAt: slide.type === "open" && status === "visible" ? sql`clock_timestamp()` : undefined,
       correct: isCorrectQuizAnswer(slide, slide.type === "quiz" ? choices[0] ?? undefined : words[0]),
       // Kept for wrong answers too, so a later correction by the host rewards the original response time.
-      speedPoints: (slide.type === "quiz" || slide.type === "quiz-text") && room.deadline ? quizSpeedPoints(slide.seconds, room.deadline.getTime() - now.getTime()) : null,
+      speedPoints: (slide.type === "quiz" || slide.type === "quiz-text") && room.deadline 
+        ? slide.scoring === "fixed" ? maxQuizPoints : quizSpeedPoints(slide.seconds, room.deadline.getTime() - now.getTime()) : null,
     }).onConflictDoNothing().returning({ id: answers.id });
     if (saved) {
       if (rest.length) await tx.insert(wordEntries).values(rest.map((item, i) => ({ answerId: saved.id, position: i + 1, ...item })));
@@ -181,7 +185,7 @@ export async function saveAnswer(id: string, guest: Guest, input: unknown) {
 const textStatus = z.enum(["visible", "hidden"]);
 
 export async function moderateAnswer(id: string, answerId: string, owner: string, input: unknown) {
-  const { status, index } = z.object({ status: textStatus, index: z.number().int().min(0).max(49) }).parse(input);
+  const { status, index } = z.object({ status: textStatus, index: z.number().int().min(0).max(maxDeckSlides - 1) }).parse(input);
   const notifyGuests = await db.transaction(async (tx) => {
     const { room, now } = await lockedRoom(tx, id, { viewer: "host", owner }, "share");
     const slide = room.content.slides[index];
@@ -231,7 +235,7 @@ export async function moderateWord(id: string, answerId: string, owner: string, 
 }
 
 export async function gradeTextQuizAnswer(id: string, answerId: string, owner: string, input: unknown) {
-  const { index, correct } = z.object({ index: z.number().int().min(0).max(49), correct: z.boolean() }).parse(input);
+  const { index, correct } = z.object({ index: z.number().int().min(0).max(maxDeckSlides - 1), correct: z.boolean() }).parse(input);
   await db.transaction(async (tx) => {
     const { room, now } = await lockedRoom(tx, id, { viewer: "host", owner }, "update");
     const slide = room.content.slides[index];

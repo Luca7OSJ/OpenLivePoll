@@ -110,8 +110,8 @@ test("starts quiz questions on opening, scores speed and shows each participant 
     await live.control("next");
     const { leaderboard } = await live.state("screen");
     expect(leaderboard).toEqual([
-      { name: "Gast 2", score: expect.any(Number), place: 1, previous: { score: slow.answerPoints, place: 2 } },
-      { name: "Gast 1", score: quick.answerPoints, place: 2, previous: { score: quick.answerPoints, place: 1 } },
+      { number: 2, name: "Gast 2", score: expect.any(Number), place: 1, previous: { score: slow.answerPoints, place: 2 } },
+      { number: 1, name: "Gast 1", score: quick.answerPoints, place: 2, previous: { score: quick.answerPoints, place: 1 } },
     ]);
     await expect(board.first()).toContainText("1 Platz aufgestiegen");
     if (artifacts) for (const step of [1, 2, 3, 4]) {

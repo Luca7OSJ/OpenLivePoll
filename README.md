@@ -20,7 +20,9 @@ An open-source classroom and workshop tool for live presentations. Hosts prepare
 - Point-allocation questions give each participant 100 points to distribute. Number guesses accept decimals and can be evaluated against a released solution with a tolerance.
 - A 2×2 grid rates options on two independently configurable axes and shows their average coordinates and vote distributions.
 - Picture slides and interactive image pins with an optional target area. Upload JPEG, PNG or WebP up to 8 MB and provide a short image description.
-- Timed quizzes with multiple choice or typed answers, accepted variants, host grading, points for correct and fast answers, and an animated leaderboard
+- Quiz lobby with nicknames and avatars. Hosts can reset an unsuitable name.
+- Optional names for participants, with results per person and an Excel workbook across all sessions of a presentation
+- Timed quizzes with multiple choice or typed answers, accepted variants, host grading, points by speed or a fixed score, and an animated leaderboard
 - Optional music on the projector while a quiz question is open, with bundled [CC0 tracks](public/music/LICENSE.txt) or your own file
 - Moderated Q&A with upvotes, a dedicated slide type, projector spotlight and a revocable guest-moderator link
 - Email-verified host accounts with optional sign-in through Google and GitHub. Participants can join without registering.
@@ -46,7 +48,11 @@ In the host controls, use **Antworten zurücksetzen** to start a fresh round for
 
 When the host advances, participants who have started an answer to an open question have up to 45 seconds to send it or choose **Zur aktuellen Folie**. A running timer can shorten that window. Close voting before advancing to end it immediately. Competition quizzes advance with the host.
 
-On a **Quiz** slide, enable **Mehrere Optionen als richtig markieren** when several individual answers are valid. Participants choose one option. The countdown starts as soon as the slide opens. A correct answer earns between 500 and 1,000 points, depending on the time left. **Ergebnisse freigeben** shows the valid options, and each participant sees whether their own answer was right and how many points it earned. Insert a **Quiz-Rangliste** slide after a quiz block to show up to ten participants ranked by points from earlier quiz slides. A second leaderboard starts from the previous standings and animates the changes. Sessions recorded before speed scoring keep one point per correct answer. The preview can use example scores or answers you enter during rehearsal.
+On a **Quiz** slide, enable **Mehrere Optionen als richtig markieren** when several individual answers are valid. Participants choose one option. The countdown starts as soon as the slide opens. A correct answer earns between 500 and 1,000 points, depending on the time left. Set **Punkte** to **Fest** to award 1,000 points for every correct answer. **Ergebnisse freigeben** shows the valid options, and each participant sees whether their own answer was right and how many points it earned. Insert a **Quiz-Rangliste** slide after a quiz block to show up to ten participants ranked by points from earlier quiz slides. A second leaderboard starts from the previous standings and animates the changes. Sessions recorded before speed scoring keep one point per correct answer. The preview can use example scores or answers you enter during rehearsal.
+
+Add a **Quiz-Lobby** slide before the first quiz question to show the room code and everyone who has joined. Participants can choose a nickname, and each person gets an avatar. **Quiz starten** opens the first question. In the host view, open **Teilnehmende** to reset an unsuitable nickname. Nicknames must be unique within the room and pass the local word filter.
+
+Under **Live-Einstellungen**, enable **Namen der Teilnehmenden abfragen** to require a name before the first answer. Participants see who can read their name and when it is deleted. After the session, **Ergebnisse pro Person** lists every answer by participant and offers an Excel file. **Sitzungsverlauf** also exports up to 50 recent sessions of the presentation in one workbook. Without this setting, both show guest numbers and leave out the content of short forms. Shared result links never contain names.
 
 Under **Live-Einstellungen → Musik für Quizfragen**, choose a bundled track or upload an MP3, M4A, OGG or WAV file of up to 10 MB. The music plays in **Beameransicht** while a quiz question is open. Browsers block sound in a tab nobody has used yet, so select **Musik aktivieren** there once before you begin.
 

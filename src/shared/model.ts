@@ -6,7 +6,7 @@ import { quizMusicSchema, type QuizMusic } from "./quiz-music";
 import { reactionKinds, reactionKindSchema, type ReactionKind, type ReactionTotal } from "./reactions";
 import { responseVotingSchema, type ResponseVoteResult, type ResponseVotingPhase, type ResponseVotingState } from "./response-voting";
 
-export const slideTypes = ["text", "image", "video", "instructions", "compare", "choice", "cloud", "open", "form", "scale", "ranking", "points", "grid", "guess", "pin", "quiz", "quiz-text", "leaderboard", "qa"] as const;
+export const slideTypes = ["text", "image", "video", "instructions", "compare", "choice", "cloud", "open", "form", "scale", "ranking", "points", "grid", "guess", "pin", "quiz-lobby", "quiz", "quiz-text", "leaderboard", "qa"] as const;
 export type SlideType = (typeof slideTypes)[number];
 export const defaultInstructionsTitle = "So nimmst du teil";
 export const surveyContextHeader = "X-OpenLivePoll-Participant";
@@ -49,11 +49,13 @@ export const maxPointOptions = 12;
 export const maxChoiceOptions = 30;
 export const maxQuizOptions = 8;
 export const pointBudget = 100;
-export const maxDeckSlides = 50;
+export const maxDeckSlides = 200;
 export const maxScaleStatements = 8;
 export const maxGridOptions = 8;
 export const maxAcceptedQuizAnswers = 8;
 export const maxQuizAnswerLength = 100;
+export const quizScorings = ["speed", "fixed"] as const;
+export const maxParticipantNameLength = 40;
 export const scaleBounds = { min: -10, max: 10, maxSpan: 10 };
 const scaleValue = z.number().int().min(scaleBounds.min).max(scaleBounds.max);
 export const guessNumber = z.number().min(-1_000_000_000).max(1_000_000_000).multipleOf(0.01);
@@ -109,6 +111,7 @@ function slideShape(draft: boolean) {
   })).max(maxChoiceOptions).optional();
   const axis = z.object({ label: requiredText(48, draft), min: scaleValue, max: scaleValue });
   const seconds = draft ? z.number() : z.number().int().min(10).max(120);
+  const scoring = z.enum(quizScorings).optional();
   const picture = { imageId: z.uuid().optional(), imageAlt: requiredText(240, draft) };
   const question = { ...common, promptImage: z.object({
     imageId: z.uuid(), imageAlt: requiredText(240, draft), layout: z.enum(["side", "below"]).optional(),
@@ -127,6 +130,7 @@ function slideShape(draft: boolean) {
     z.object({ type: z.literal("image"), ...common, ...picture, caption: text.max(240).optional(), layout: z.enum(imageLayouts).optional() }),
     z.object({ type: z.literal("video"), ...common, videoUrl }),
     z.object({ type: z.literal("instructions"), ...common }),
+    z.object({ type: z.literal("quiz-lobby"), ...common }),
     z.object({ type: z.literal("leaderboard"), ...common }),
     z.object({ type: z.literal("compare"), ...common, sources: z.tuple([z.uuid().nullable(), z.uuid().nullable()]) }),
     z.object({ type: z.literal("pin"), ...common, ...picture, target: targetRegion.optional() }),
@@ -150,8 +154,8 @@ function slideShape(draft: boolean) {
       solution: guessNumber.optional(), tolerance: (draft ? guessNumber : guessNumber.min(0)).optional(), unit: text.max(32).optional() }),
     z.object({ type: z.literal("qa"), ...common }),
     z.object({ type: z.literal("quiz"), ...question, options: z.array(item).min(2).max(draft ? draftMax : maxQuizOptions),
-      correctIndex: z.number().int().min(0), correctOptions: choiceCorrectOptions, seconds }),
-    z.object({ type: z.literal("quiz-text"), ...question, seconds, autoReveal: z.boolean().optional(),
+      correctIndex: z.number().int().min(0), correctOptions: choiceCorrectOptions, seconds, scoring }),
+    z.object({ type: z.literal("quiz-text"), ...question, seconds, scoring, autoReveal: z.boolean().optional(),
       acceptedAnswers: z.array(requiredText(maxQuizAnswerLength, draft)).min(1).max(maxAcceptedQuizAnswers) }),
   ]).refine((slide) => (slide.type !== "choice" && slide.type !== "quiz") || (slide.correctOptions ?? []).every((index) => index < slide.options.length),
     { path: ["correctOptions"] }).refine((slide) => {
@@ -191,6 +195,7 @@ const settingsSchema = z.object({
   results: z.enum(["manual", "live"]),
   resultsOnDevices: z.boolean().optional(),
   sharedDevice: z.boolean().optional(),
+  participantNames: z.boolean().optional(),
   textFilter: z.array(z.enum(textFilterLanguages)).max(textFilterLanguages.length)
     .refine((languages) => new Set(languages).size === languages.length).optional(),
 });
@@ -295,7 +300,7 @@ export interface DeckSummary { id: string; folderId?: string; title: string; upd
 export type Deck = DeckDraft & { id: string; folderId?: string; updatedAt: string };
 export type Viewer = "host" | "screen" | "guest" | "moderator";
 export const isPoll = (type?: SlideType) => type !== undefined && type !== "text" && type !== "image" && type !== "video"
-  && type !== "qa" && type !== "instructions" && type !== "compare" && type !== "leaderboard";
+  && type !== "qa" && type !== "instructions" && type !== "compare" && type !== "quiz-lobby" && type !== "leaderboard";
 export function configuredAnswerSeconds(slide: LiveSlide | null | undefined, pace?: LiveSettings["pace"]) {
   if (pace === "survey" || !isPoll(slide?.type) || isQuiz(slide?.type)) return;
   return slide?.presentation?.answerSeconds;
@@ -401,7 +406,18 @@ export function quizSpeedPoints(seconds: number, remainingMs: number) {
   return Math.round(maxQuizPoints * (1 + remaining) / 2);
 }
 
+/** Names are required when the host asks for them. Otherwise quiz participants can pick a nickname. */
+export type ParticipantNameMode = "required" | "nickname";
+export function participantNameMode({ slides, settings }: Pick<DeckInput, "slides" | "settings">): ParticipantNameMode | undefined {
+  if (settings?.participantNames) return "required";
+  return settings?.pace !== "survey" && slides.some(({ type }) => isQuiz(type)) ? "nickname" : undefined;
+}
+export interface Participant { number: number; name?: string }
+export const participantLabel = ({ number, name }: Participant) => name ?? `Gast ${number}`;
+
 export interface QuizResult {
+  /** The participant number also selects the avatar. */
+  number: number;
   name: string;
   score: number;
   place: number;
@@ -490,6 +506,10 @@ export interface LiveState {
   answerPoints?: number;
   ownPin?: ImagePoint;
   participantCount?: number;
+  /** Own name in the participant view. */
+  participant?: Participant & { mode: ParticipantNameMode };
+  /** Everyone in the room. The projector receives them while it shows the quiz lobby. */
+  participants?: Participant[];
   respondentCount?: number;
   results?: { total: number; options: number[]; words: { text: string; count: number }[]; texts: string[];
     scales?: ScaleResult[]; ranking?: RankingResult[]; points?: PointsResult[]; grid?: GridResult[]; guess?: GuessResult;

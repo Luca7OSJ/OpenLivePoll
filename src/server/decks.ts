@@ -16,7 +16,7 @@ const createDeckRequest = draftWrite.extend({ creationId: z.uuid().optional(), f
 const updateDeckRequest = draftWrite.extend({ expectedUpdatedAt: z.iso.datetime().optional() });
 const moveDeckRequest = z.object({ folderId: z.uuid().nullable() });
 const updateConflict = "Diese Präsentation wurde in einem anderen Tab geändert. Dein Entwurf ist weiterhin hier verfügbar.";
-const parseDeck = json({ limit: "3mb" });
+const parseDeck = json({ limit: "10mb" });
 const authorizeWrite: RequestHandler = async (req, res, next) => {
   res.locals.deckOwner = await hostId(req);
   next();

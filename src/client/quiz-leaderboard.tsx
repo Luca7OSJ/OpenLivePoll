@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { IconArrowDown, IconArrowUp, IconCrown, IconTrophy } from "@tabler/icons-react";
+import { Avatar } from "./participant-names";
 import { formatPoints, type QuizResult } from "../shared/model";
 
 const moveDuration = 950;
@@ -41,21 +42,21 @@ export function QuizLeaderboard({ entries, heading = false, animate = false }: {
   return <div className="leaderboard" data-animated={animated || undefined} style={{ "--celebrate-at": `${celebrateAt}ms` } as CSSProperties}>
     {heading && <h2><IconTrophy size={23} aria-hidden="true" /> Quiz-Rangliste</h2>}
     <ol aria-label="Quizplatzierungen" role="list">
-      {entries.map(({ name, score, place, previous }, index) => {
+      {entries.map(({ number, name, score, place, previous }, index) => {
         const start = before.indexOf(index);
         const earlierScore = continued && previous ? previous.score : 0;
         const shift = continued && previous ? previous.place - place : 0;
         const enterAt = continued ? start * 50 : (entries.length - 1 - index) * 240;
         const countAt = continued ? 1100 : enterAt + 150;
         const leading = place === 1 && score > 0;
-        return <li key={name} data-medal={score > 0 && place <= 3 ? place : undefined} data-climbing={start > index || undefined} style={{
+        return <li key={number} data-medal={score > 0 && place <= 3 ? place : undefined} data-climbing={start > index || undefined} style={{
           "--from": start - index, "--move-at": continued ? "1100ms" : "0ms", "--enter-at": `${enterAt}ms`, "--count-at": `${countAt}ms`,
           "--share": score / highest, "--previous-share": earlierScore / highest,
         } as CSSProperties}>
           <div className="leaderboard-row">
             <span className="leaderboard-bar" aria-hidden="true" />
             <span className="leaderboard-place">{place}.</span>
-            <strong className="leaderboard-name">{name}{leading && <IconCrown size="1.25em" aria-hidden="true" />}</strong>
+            <strong className="leaderboard-name"><Avatar number={number} /><span>{name}</span>{leading && <IconCrown size="1.25em" aria-hidden="true" />}</strong>
             <span>{shift !== 0 && <span className="leaderboard-shift" data-shift={shift > 0 ? "up" : "down"}>
               {shift > 0 ? <IconArrowUp size="1.1em" aria-hidden="true" /> : <IconArrowDown size="1.1em" aria-hidden="true" />}
               <span aria-hidden="true">{Math.abs(shift)}</span>

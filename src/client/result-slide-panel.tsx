@@ -31,6 +31,7 @@ export function ResultSlidePanel({ data, design, image, headingRef, print, formT
     {slide.type === "video" && (print ? video && <a className="report-video-link" href={video.watchUrl}>Video bei {video.provider} ansehen</a>
       : <SlideVideo key={data.index} videoUrl={slide.videoUrl} title={slide.title} />)}
     {slide.type === "instructions" && <p className="stage-note">Diese Sitzung ist beendet.</p>}
+    {slide.type === "quiz-lobby" && <p className="stage-note">Hier haben sich die Teilnehmenden vor dem Quiz gesammelt.</p>}
     {slide.type === "compare" && <ResultComparison comparison={data.comparison} optionSource={image} design={design} print={print} />}
     {slide.type === "leaderboard" && <QuizLeaderboard entries={data.leaderboard} />}
     {slide.type === "pin" && !data.results && <SlidePicture slide={slide} source={pictureSource} />}

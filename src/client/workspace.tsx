@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useMatch, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { IconArrowBackUp, IconArrowDown, IconArrowForwardUp, IconArrowLeft, IconArrowRight, IconArrowUp, IconBook, IconChevronDown, IconClipboard, IconCopy, IconPlayerPlay, IconCopyPlus, IconDots, IconEye, IconEyeOff, IconFolderPlus, IconFolderShare, IconHistory, IconLayersIntersect, IconLayoutGrid, IconLogout, IconPalette, IconPlus, IconBroadcast, IconDeviceFloppy, IconSettings, IconTemplate, IconTrash, IconX } from "@tabler/icons-react";
+import { IconArrowBackUp, IconArrowDown, IconArrowForwardUp, IconArrowLeft, IconArrowRight, IconArrowUp, IconBook, IconChevronDown, IconClipboard, IconCopy, IconPlayerPlay, IconCopyPlus, IconDots, IconDownload, IconEye, IconEyeOff, IconFolderPlus, IconFolderShare, IconHistory, IconLayersIntersect, IconLayoutGrid, IconLogout, IconPalette, IconPlus, IconBroadcast, IconDeviceFloppy, IconSettings, IconTemplate, IconTrash, IconX } from "@tabler/icons-react";
 import { adjacentPresentationSlide, canCompareSlide, deckSchema, defaultSettings, isTextResponseSlide, maxDeckSlides, preferredResultGroupSource, resultGroupSources, supportsResultGroups, surveyQuizError, type ComparisonSlide, type Deck, type DeckDraft, type DeckInput, type DeckSummary, type SessionEntry, type Slide, type SlideType } from "../shared/model";
 import { folderPath, sortedFolders, type Folder } from "../shared/folders";
 import { api, authClient, message, useResource } from "./api";
@@ -950,7 +950,9 @@ export function SessionHistory() {
   return <Workspace>
     <Link to={`/decks/${deck}`} className="back-link"><IconArrowLeft size={17} aria-hidden="true" /> Editor</Link>
     <div className="page-heading editor-heading"><div><h1>Sitzungsverlauf</h1>
-      <p>Sieh dir die Ergebnisse vergangener Durchläufe und ihre Publikumsfragen an.</p></div></div>
+      <p>Sieh dir die Ergebnisse vergangener Durchläufe und ihre Publikumsfragen an.</p></div>
+      {data?.some(({ endedAt }) => endedAt) && <a className="button outline" href={`/api/decks/${encodeURIComponent(deck)}/results.xlsx`}>
+        <IconDownload size={17} aria-hidden="true" /> Alle Sitzungen als Excel</a>}</div>
     <ErrorText>{error}</ErrorText>
     {!data && !error && <Loading />}
     {data?.length === 0 && <p className="stage-note">Für diese Präsentation gibt es noch keine Sitzung.</p>}

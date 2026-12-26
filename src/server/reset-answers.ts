@@ -21,8 +21,8 @@ async function archiveResults(tx: Transaction, room: Room, now: Date) {
   }).returning({ id: rooms.id });
 
   await tx.execute(sql`
-    INSERT INTO ${participants} (room_id, key, number)
-    SELECT ${archive}, key, number FROM ${participants} WHERE room_id = ${room.id}
+    INSERT INTO ${participants} (room_id, key, number, name)
+    SELECT ${archive}, key, number, name FROM ${participants} WHERE room_id = ${room.id}
   `);
   await tx.execute(sql`
     INSERT INTO ${answers} (room_id, slide_index, participant_key, entry_index, choice, selections, body, status, correct, speed_points, published_at)

@@ -21,6 +21,7 @@ const HostRoom = lazy(() => import("./live").then(({ HostRoom }) => ({ default: 
 const ModeratorRoom = lazy(() => import("./live").then(({ ModeratorRoom }) => ({ default: ModeratorRoom })));
 const ScreenRoom = lazy(() => import("./live").then(({ ScreenRoom }) => ({ default: ScreenRoom })));
 const SharedResultsPage = lazy(() => import("./shared-results-page").then((module) => ({ default: module.SharedResultsPage })));
+const ParticipantResultsPage = lazy(() => import("./participant-results-page").then((module) => ({ default: module.ParticipantResultsPage })));
 const ResultPrintPage = lazy(() => import("./result-print-page").then((module) => ({ default: module.ResultPrintPage })));
 
 function App() {
@@ -48,6 +49,7 @@ function App() {
         <Route path="decks/:deck/sessions" element={<SessionHistory />} />
         <Route path="host/:room" element={<HostRoom />} />
         <Route path="host/:room/print" element={<ResultPrintPage owner />} />
+        <Route path="host/:room/participants" element={<ParticipantResultsPage />} />
         <Route path="screen/:room" element={<ScreenRoom />} />
       </Route>
       <Route path="results/:room/print" element={<ResultPrintPage />} />

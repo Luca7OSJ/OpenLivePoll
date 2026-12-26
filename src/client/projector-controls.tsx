@@ -49,7 +49,7 @@ export function ProjectorControls({ state, pending, control }: {
         <IconArrowLeft size={17} aria-hidden="true" /> Vorherige Folie
       </button>}
       {state.canGoNext && <button type="button" disabled={pending} aria-keyshortcuts="ArrowRight" onClick={() => activate("next")}>
-        <IconArrowRight size={17} aria-hidden="true" /> {state.phase === "lobby" ? "Erste Folie öffnen" : "Nächste Folie"}
+        <IconArrowRight size={17} aria-hidden="true" /> {state.phase === "lobby" ? "Erste Folie öffnen" : state.slide?.type === "quiz-lobby" ? "Quiz starten" : "Nächste Folie"}
       </button>}
       {quizReady && <button type="button" disabled={pending} aria-keyshortcuts="Enter" onClick={() => activate("start-quiz")}>
         <IconPlayerPlay size={17} aria-hidden="true" /> Quizfrage starten

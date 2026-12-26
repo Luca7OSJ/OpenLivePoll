@@ -120,6 +120,7 @@ export const participants = pgTable("participants", {
   roomId: uuid("room_id").notNull().references(() => rooms.id, { onDelete: "cascade" }),
   key: text("key").notNull(),
   number: integer("number").notNull(),
+  name: text("name"),
   handoffId: uuid("handoff_id"),
 }, (table) => [primaryKey({ columns: [table.roomId, table.key] }), unique().on(table.roomId, table.number)]);
 
