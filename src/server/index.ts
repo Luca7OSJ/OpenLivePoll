@@ -8,7 +8,9 @@ import helmet from "helmet";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { maxDeckSlides, maxImageBatchBytes, maxImageUploadBytes, maxOpenResponses, slideImageIds } from "../shared/model";
+import { maxAudioUploadBytes } from "../shared/quiz-music";
 import { videoFrameSources } from "../shared/video";
+import { sendAudio, uploadAudio } from "./audio";
 import { auth } from "./auth";
 import { config } from "./config";
 import { db, pool } from "./db";
@@ -111,6 +113,15 @@ app.post("/api/images/batch", limit(12, 60000), async (req, res, next) => {
 });
 app.get("/api/images/:image", async (req, res) => {
   await sendImage(res, readId(req.params.image), await hostId(req));
+});
+app.post("/api/audio", limit(12, 60000), async (req, res, next) => {
+  res.locals.ownerId = await hostId(req);
+  next();
+}, express.raw({ type: "application/octet-stream", limit: maxAudioUploadBytes, inflate: false }), async (req, res) => {
+  res.status(201).json(await uploadAudio(res.locals.ownerId, req.body));
+});
+app.get("/api/audio/:audio", async (req, res) => {
+  await sendAudio(req, res, readId(req.params.audio), await hostId(req));
 });
 app.post("/api/live/join", limit(600, 60000), joinRoom);
 app.post("/api/live/:room/join", limit(600, 60000), joinRoom);

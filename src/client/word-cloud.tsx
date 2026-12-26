@@ -3,9 +3,9 @@ import type { LiveState } from "../shared/model";
 import { placeCloudWords } from "./word-cloud-layout";
 
 type Word = NonNullable<LiveState["results"]>["words"][number];
-type CloudLayout = NonNullable<ReturnType<typeof placeCloudWords>> & {
-  sample: Word[]; sizes: number[]; area: { width: number; height: number }; transition?: boolean;
-};
+type Size = { width: number; height: number };
+type CloudItem = { word: Word; fontSize: number; angle: number; label: Size };
+type CloudLayout = NonNullable<ReturnType<typeof placeCloudWords>> & { items: CloudItem[]; area: Size; transition?: boolean };
 type WordActions = { hide: (term: string, button: HTMLButtonElement) => void; pending: boolean };
 const maxCloudWords = 80;
 
@@ -22,6 +22,37 @@ function wordSizes(words: readonly Word[], width: number, height: number, scale:
   });
 }
 
+function textHash(text: string) {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+  return (hash ^ (hash >>> 15)) >>> 0;
+}
+
+function angleFits(angle: number, label: Size, area: Size) {
+  if (Math.abs(angle) === 90) return label.width <= area.height * .45;
+  return angle === 0 || label.width <= area.width * .45;
+}
+
+/** Gives a term the same lean on every screen. The most frequent term and long terms start out horizontal. */
+function wordAngle(text: string, rank: number, label: Size, area: Size) {
+  if (rank === 0) return 0;
+  const variant = textHash(text) % 16;
+  const angle = variant < 3 ? -90 : variant < 5 ? 90 : variant < 10 ? (variant % 2 ? -8 : 8) : 0;
+  return angleFits(angle, label, area) ? angle : 0;
+}
+
+function rotatedSize({ width, height }: Size, angle: number, area: Size): Size {
+  const cos = Math.abs(Math.cos(angle * Math.PI / 180));
+  const sin = Math.abs(Math.sin(angle * Math.PI / 180));
+  return { width: Math.min(area.width, Math.ceil(width * cos + height * sin)), height: Math.ceil(width * sin + height * cos) };
+}
+
+/** Pulls each term towards its own side of the cloud. */
+function wordDrift(text: string, area: Size) {
+  const direction = (textHash(text) >>> 4) % 360 * Math.PI / 180;
+  return { x: Math.cos(direction) * area.width * .16, y: Math.sin(direction) * area.height * .16 };
+}
+
 function voteLabel(count: number) {
   return `${count.toLocaleString("de-DE")} ${count === 1 ? "Stimme" : "Stimmen"}`;
 }
@@ -29,21 +60,28 @@ function voteLabel(count: number) {
 function keepWordPositions(layout: CloudLayout, previous: CloudLayout | undefined): CloudLayout {
   const { width, height } = layout.area;
   if (!previous || previous.area.width !== width || previous.area.height !== height) return layout;
-  const oldPositions = new Map(previous.boxes.map((box, index) => [previous.sample[index].text, { box, index }]));
-  const entries = layout.boxes.map((box, index) => ({ box, word: layout.sample[index], size: layout.sizes[index],
-    old: oldPositions.get(layout.sample[index].text) }));
+  const oldPositions = new Map(previous.boxes.map((box, index) => [previous.items[index].word.text, { box, index }]));
+  const entries = layout.boxes.map((_, index) => {
+    const old = oldPositions.get(layout.items[index].word.text);
+    const angle = old && previous.items[old.index].angle;
+    // A term turns only when its new size no longer fits its current direction.
+    const item = { ...layout.items[index] };
+    if (angle !== undefined && angleFits(angle, item.label, layout.area)) item.angle = angle;
+    return { item, old };
+  });
   if (!entries.some(({ old }) => old)) return layout;
 
   // Keep the most frequent terms selected, then make room around the words already on screen.
   entries.sort((a, b) => (a.old?.index ?? oldPositions.size) - (b.old?.index ?? oldPositions.size));
-  const measurements = entries.map(({ box }) => ({ width: box.width, height: box.height }));
+  const measurements = entries.map(({ item }) => rotatedSize(item.label, item.angle, layout.area));
   const positions = entries.map(({ old }) => old && ({
     x: old.box.x + old.box.width / 2,
     y: old.box.y + (old.box.height + height - previous.height) / 2,
   }));
-  const placement = placeCloudWords(measurements, layout.area, positions);
+  const items = entries.map(({ item }) => item);
+  const placement = placeCloudWords(measurements, layout.area, positions, items.map(({ word }) => wordDrift(word.text, layout.area)));
   if (!placement || placement.boxes.length !== entries.length) return layout;
-  return { ...placement, area: layout.area, sample: entries.map(({ word }) => word), sizes: entries.map(({ size }) => size) };
+  return { ...placement, area: layout.area, items };
 }
 
 export function WordCloud({ words, projector, print, actions }: {
@@ -86,14 +124,20 @@ function PackedCloud({ words, projector, actions }: { words: Word[]; projector?:
       measuredHeight = height;
       const desiredTerms = Math.min(sample.length, Math.max(7, Math.floor(width * height / 13_000)));
       let best: CloudLayout | undefined;
-      for (const scale of [1, .82, .64, .46]) {
+      const area = { width, height };
+      // Terms lean in different directions first. Narrow areas may only hold enough terms when all are horizontal.
+      for (const [varied, scale] of [true, false].flatMap((varied) => [1, .82, .64, .46].map((scale) => [varied, scale] as const))) {
         const sizes = wordSizes(sample, width, height, scale);
         labels.forEach((label, index) => { label.style.fontSize = `${sizes[index]}px`; });
-        const placement = placeCloudWords(labels.map((label) => {
-          const bounds = label.getBoundingClientRect();
-          return { width: Math.min(width, Math.ceil(bounds.width)), height: Math.ceil(bounds.height) };
-        }), { width, height });
-        if (placement && (!best || placement.boxes.length > best.boxes.length)) best = { sample, sizes, area: { width, height }, ...placement };
+        const items = labels.map((element, index): CloudItem => {
+          const bounds = element.getBoundingClientRect();
+          const label = { width: Math.min(width, Math.ceil(bounds.width)), height: Math.ceil(bounds.height) };
+          return { word: sample[index], fontSize: sizes[index], label,
+            angle: varied ? wordAngle(sample[index].text, index, label, area) : 0 };
+        });
+        const placement = placeCloudWords(items.map(({ label, angle }) => rotatedSize(label, angle, area)), area, undefined,
+          varied ? items.map(({ word }) => wordDrift(word.text, area)) : undefined);
+        if (placement && (!best || placement.boxes.length > best.boxes.length)) best = { items, area, ...placement };
         if (best && best.boxes.length >= desiredTerms) break;
       }
       setLayout((previous) => best && {
@@ -113,7 +157,7 @@ function PackedCloud({ words, projector, actions }: { words: Word[]; projector?:
     return () => { current = false; observer.disconnect(); };
   }, [sample]);
 
-  const displayed = (layout?.sample ?? sample).slice(0, layout?.boxes.length);
+  const displayed = layout ? layout.boxes.map((_, index) => layout.items[index].word) : sample;
   const remaining = Math.max(0, words.length - displayed.length);
   return <div className="word-cloud-frame">
     <div className="word-cloud-metrics" ref={measure} aria-hidden="true">
@@ -124,8 +168,10 @@ function PackedCloud({ words, projector, actions }: { words: Word[]; projector?:
       style={layout ? { height: layout.height } : undefined}>
       {displayed.map(({ text, count }, index) => {
         const box = layout?.boxes[index];
-        return <li key={text} dir="auto" title={voteLabel(count)} style={box ? {
-          translate: `${box.x}px ${box.y}px`, width: box.width, fontSize: layout?.sizes[index],
+        const item = layout?.items[index];
+        return <li key={text} dir="auto" title={voteLabel(count)} style={box && item ? {
+          translate: `${box.x + (box.width - item.label.width) / 2}px ${box.y + (box.height - item.label.height) / 2}px`,
+          rotate: `${item.angle}deg`, width: item.label.width, fontSize: item.fontSize,
         } : { fontSize: `${Math.min(3.2, 1 + Math.log2(count) * .55)}rem` }}>
           <WordLabel text={text} count={count} actions={actions}>
             {text} <span className="sr-only">({voteLabel(count)})</span>

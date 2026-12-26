@@ -1,6 +1,6 @@
 import { and, count, countDistinct, desc, eq, inArray, sql } from "drizzle-orm";
 import { readFormAnswer } from "../shared/form-fields";
-import { adjacentPresentationSlide, answerEntryLimit, audienceSlide, canGroupBySlide, comparisonSource, defaultSettings, isPoll, isQuiz, isTextResponseSlide, normalizeWord, preferredResultGroupSource, resultGroupSources, resultPolicy, supportsResultGroups, withoutSpeakerNotes, type ComparisonResult, type LiveState, type ResultGroup, type Slide, type TextQuizAnswerGroup } from "../shared/model";
+import { adjacentPresentationSlide, answerEntryLimit, audienceSlide, canGroupBySlide, comparisonSource, defaultSettings, isPoll, isQuiz, isTextResponseSlide, normalizeWord, preferredResultGroupSource, quizPlace, resultGroupSources, resultPolicy, supportsResultGroups, withoutSpeakerNotes, type ComparisonResult, type LiveState, type QuizResult, type ResultGroup, type Slide, type TextQuizAnswerGroup } from "../shared/model";
 import { summarizeGrid, summarizeGuess, summarizePins, summarizePoints, summarizeRanking, summarizeScale } from "../shared/poll-results";
 import { defaultResponseVoting, rankResponseVotes, type ResponseVotingState } from "../shared/response-voting";
 import { db, type Transaction } from "./db";
@@ -163,21 +163,32 @@ export async function roomQuestions(tx: Transaction, id: string, includeHidden: 
     .groupBy(questions.id).orderBy(desc(count(votes.questionId)), questions.createdAt, questions.id);
 }
 
-async function quizLeaderboard(tx: Transaction, id: string, indices?: number[]) {
+const earnedPoints = sql<number>`case when ${answers.correct} then coalesce(${answers.speedPoints}, 1) else 0 end`;
+
+async function quizLeaderboard(tx: Transaction, id: string, indices?: number[], earlier: number[] = []): Promise<QuizResult[]> {
   if (indices?.length === 0) return [];
-  const score = sql<number>`count(${answers.id}) filter (where ${answers.correct})`.mapWith(Number);
-  const results = await tx.select({ number: participants.number, score }).from(participants)
+  const score = sql<number>`coalesce(sum(${earnedPoints}), 0)`.mapWith(Number);
+  const previousScore = earlier.length
+    ? sql<number>`coalesce(sum(${earnedPoints}) filter (where ${inArray(answers.slideIndex, earlier)}), 0)`.mapWith(Number) : sql<number>`0`.mapWith(Number);
+  const results = await tx.select({ number: participants.number, score, previousScore }).from(participants)
     .leftJoin(answers, and(eq(answers.participantKey, participants.key), eq(answers.roomId, id),
-      indices ? inArray(answers.slideIndex, indices) : eq(answers.correct, true)))
+      indices ? inArray(answers.slideIndex, indices) : undefined))
     .where(eq(participants.roomId, id)).groupBy(participants.number)
     .having(indices ? sql`count(${answers.id}) > 0` : undefined)
-    .orderBy(desc(score), participants.number).limit(10);
-  return results.map(({ number, score }) => ({ name: `Gast ${number}`, score }));
+    .orderBy(desc(score), participants.number);
+  const scores = results.map(({ score }) => score);
+  const previousScores = results.map(({ previousScore }) => previousScore);
+  return results.slice(0, 10).map(({ number, score, previousScore }) => ({
+    name: `Gast ${number}`, score, place: quizPlace(scores, score),
+    previous: earlier.length ? { score: previousScore, place: quizPlace(previousScores, previousScore) } : undefined,
+  }));
 }
 
 export function leaderboardBefore(tx: Transaction, room: Room, index: number) {
-  const questions = room.content.slides.slice(0, index).flatMap(({ type }, position) => isQuiz(type) ? [position] : []);
-  return quizLeaderboard(tx, room.id, questions);
+  const { slides } = room.content;
+  const quizzesBefore = (end: number) => slides.slice(0, end).flatMap(({ type }, position) => isQuiz(type) ? [position] : []);
+  const last = slides.findLastIndex(({ type }, position) => type === "leaderboard" && position < index);
+  return quizLeaderboard(tx, room.id, quizzesBefore(index), quizzesBefore(Math.max(0, last)));
 }
 
 export async function getState(id: string, access: Access, requestedSlide?: number): Promise<LiveState> {
@@ -210,7 +221,7 @@ export async function getState(id: string, access: Access, requestedSlide?: numb
     const answerLimit = answerEntryLimit(slide);
     const followupCloud = slide?.type === "cloud" && answerLimit > 1;
     const guestAnswers = access.viewer === "guest" && slide ? await tx.select({
-      correct: answers.correct, selections: answers.selections, body: followupCloud ? answers.body : sql<null>`null`,
+      correct: answers.correct, points: earnedPoints.mapWith(Number), selections: answers.selections, body: followupCloud ? answers.body : sql<null>`null`,
     }).from(answers)
       .where(and(eq(answers.roomId, id), eq(answers.slideIndex, index), eq(answers.participantKey, access.key)))
       .limit(answerLimit) : [];
@@ -298,6 +309,7 @@ export async function getState(id: string, access: Access, requestedSlide?: numb
       openAnswerCount: access.viewer === "guest" && slide?.type === "open" ? guestAnswers.length : undefined,
       ownCloudWords: access.viewer === "guest" && followupCloud ? guestAnswers.flatMap(({ body }) => body === null ? [] : [body]) : undefined,
       answerCorrect: revealed && isQuiz(slide?.type) ? submitted?.correct : undefined,
+      answerPoints: revealed && isQuiz(slide?.type) ? submitted?.points : undefined,
       ownPin: typeof ownX === "number" && typeof ownY === "number" ? { x: ownX, y: ownY } : undefined,
       participantCount: attendance?.participants,
       respondentCount: attendance?.respondents ?? undefined,
@@ -307,6 +319,7 @@ export async function getState(id: string, access: Access, requestedSlide?: numb
       ...reactionState,
       reactionOptions: access.viewer === "guest" && reactionOptions?.length ? reactionOptions : undefined,
       leaderboard,
+      quizMusic: screen && !finished ? room.content.settings?.quizMusic : undefined,
       questions: screen ? [] : allQuestions,
       questionsOpen: open,
       questionVotingOpen: questionVotingOpen(room, now, surveyGuest ? index : room.slideIndex),

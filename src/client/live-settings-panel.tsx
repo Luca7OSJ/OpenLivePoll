@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 import type { LiveSettings } from "../shared/model";
+import { QuizMusicSettings } from "./quiz-music";
 import { ReactionSettings } from "./reactions";
 import { TextFilterSettings } from "./text-filter-settings";
 
@@ -54,6 +55,7 @@ export function LiveSettingsPanel({ id, hidden, settings, paceSelect, showTextFi
         Mehrere Personen pro Gerät
       </label>}
     </div>
+    {settings.pace !== "survey" && <QuizMusicSettings music={settings.quizMusic} change={(quizMusic) => change({ quizMusic })} />}
     <ReactionSettings selected={settings.reactions} change={(reactions) => change({ reactions })} />
     {showTextFilter && <TextFilterSettings selected={settings.textFilter} panelRef={textFilterPanel}
       change={(textFilter) => change({ textFilter })} />}

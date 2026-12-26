@@ -2,6 +2,7 @@ import { and, count, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { json, Router, type RequestHandler } from "express";
 import { z } from "zod";
 import { deckDraftSchema, deckSchema } from "../shared/model";
+import { assertOwnedAudio } from "./audio";
 import { db } from "./db";
 import { notify } from "./events";
 import { assertOwnedFolder, ownsFolder } from "./folders";
@@ -65,6 +66,7 @@ deckRoutes.post("/", authorizeWrite, parseDeck, async (req, res) => {
   const { deck, created } = await db.transaction(async (tx) => {
     await tx.select({ id: user.id }).from(user).where(eq(user.id, ownerId)).for("update");
     await assertOwnedImages(tx, ownerId, content);
+    await assertOwnedAudio(tx, ownerId, content);
     if (creationId) {
       const [existing] = await tx.select({
         deck: decks,
@@ -96,6 +98,7 @@ deckRoutes.put("/:deck", authorizeWrite, parseDeck, async (req, res) => {
   const deck = await db.transaction(async (tx) => {
     await tx.select({ id: user.id }).from(user).where(eq(user.id, ownerId)).for("update");
     await assertOwnedImages(tx, ownerId, content);
+    await assertOwnedAudio(tx, ownerId, content);
     const [updated] = await tx.update(decks).set({
       content,
       updatedAt: sql`greatest(clock_timestamp(), ${updatedAtMs} + interval '1 millisecond')`,

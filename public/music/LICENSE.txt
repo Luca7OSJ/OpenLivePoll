@@ -1,0 +1,11 @@
+Quiz music bundled with OpenLivePoll
+
+Rätselrunde  (raetselrunde.mp3)
+Denkpause    (denkpause.mp3)
+Kopfnicker   (kopfnicker.mp3)
+Endspurt     (endspurt.mp3)
+
+The tracks were created for OpenLivePoll with scripts/quiz-music.py, without samples or third-party
+recordings. To the extent possible under law, the OpenLivePoll contributors have dedicated them to the
+public domain under CC0 1.0 Universal:
+https://creativecommons.org/publicdomain/zero/1.0/

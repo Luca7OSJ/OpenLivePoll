@@ -79,6 +79,15 @@ export const images = pgTable("images", {
   createdAt: created(),
 }, (table) => [unique().on(table.ownerId, table.digest)]);
 
+export const audioFiles = pgTable("audio_files", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  ownerId: text("owner_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  digest: text("digest").notNull(),
+  mimeType: text("mime_type").notNull(),
+  data: bytea("data").notNull(),
+  createdAt: created(),
+}, (table) => [unique().on(table.ownerId, table.digest)]);
+
 export const rooms = pgTable("rooms", {
   id: uuid("id").defaultRandom().primaryKey(),
   deckId: uuid("deck_id").notNull().references(() => decks.id, { onDelete: "cascade" }),
@@ -132,6 +141,7 @@ export const answers = pgTable("answers", {
   body: text("body"),
   status: text("status").$type<TextStatus>().notNull(),
   correct: boolean("correct").notNull().default(false),
+  speedPoints: integer("speed_points"),
   publishedAt: date("published_at"),
 }, (table) => [unique("answers_participant_entry_unique").on(table.roomId, table.slideIndex, table.participantKey, table.entryIndex)]);
 

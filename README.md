@@ -3,7 +3,7 @@
 An open-source classroom and workshop tool for live presentations. Hosts prepare slides, run a session and display it in a separate projector window. Participants join via QR code, link or room code in a mobile browser. The interface is currently in German.
 
 - Text slides, polls with one or more answers, word clouds and open-text responses
-- Word clouds adapt to the available space and animate changes in term size and position as votes arrive. The full term list and print report retain every approved term.
+- Word clouds mix colors, directions and positions, adapt to the available space and animate changes in term size and position as votes arrive. The full term list and print report retain every approved term.
 - Participation slides display the current room code, join link and QR code. Hosts can also show the instructions temporarily during a session with I.
 - Self-paced surveys let participants move through the available slides on their own. The survey link and QR code work until the host closes the survey. Timed quiz competitions use host-paced sessions.
 - In self-paced surveys, enable **Antwort erforderlich** under a question’s slide settings to require an answer before participants can continue. Optional questions can still be skipped. Use the participant view in the preview to rehearse the survey.
@@ -20,7 +20,8 @@ An open-source classroom and workshop tool for live presentations. Hosts prepare
 - Point-allocation questions give each participant 100 points to distribute. Number guesses accept decimals and can be evaluated against a released solution with a tolerance.
 - A 2×2 grid rates options on two independently configurable axes and shows their average coordinates and vote distributions.
 - Picture slides and interactive image pins with an optional target area. Upload JPEG, PNG or WebP up to 8 MB and provide a short image description.
-- Timed quizzes with multiple choice or typed answers, accepted variants, host grading and a shared projector leaderboard
+- Timed quizzes with multiple choice or typed answers, accepted variants, host grading, points for correct and fast answers, and an animated leaderboard
+- Optional music on the projector while a quiz question is open, with bundled [CC0 tracks](public/music/LICENSE.txt) or your own file
 - Moderated Q&A with upvotes, a dedicated slide type, projector spotlight and a revocable guest-moderator link
 - Email-verified host accounts with optional sign-in through Google and GitHub. Participants can join without registering.
 
@@ -41,11 +42,13 @@ docker compose up --build -d
 
 For a host-paced question, choose **Antwortzeit beim Öffnen** to start a countdown the first time you show the slide. The timer continues when you visit another slide. Use **Countdown abbrechen** or press **0** while it is running to keep collecting answers without a time limit.
 
-In the host controls, use **Antworten zurücksetzen** to start a fresh round for the current question or for every question slide. The room code and participant connections stay active. When the selected questions already have answers, OpenLivePoll saves the full results snapshot in **Sitzungsverlauf**. Audience questions and reactions stay in the active room. A configured question timer starts again for the new round. For a timed quiz, start the quiz question again.
+In the host controls, use **Antworten zurücksetzen** to start a fresh round for the current question or for every question slide. The room code and participant connections stay active. When the selected questions already have answers, OpenLivePoll saves the full results snapshot in **Sitzungsverlauf**. Audience questions and reactions stay in the active room. A configured question timer starts again for the new round. A quiz question that is on screen starts over right away.
 
 When the host advances, participants who have started an answer to an open question have up to 45 seconds to send it or choose **Zur aktuellen Folie**. A running timer can shorten that window. Close voting before advancing to end it immediately. Competition quizzes advance with the host.
 
-On a **Quiz** slide, enable **Mehrere Optionen als richtig markieren** when several individual answers are valid. Participants choose one option. Each accepted answer earns one point, and **Ergebnisse freigeben** shows the valid options and each participant's own result. Insert a **Quiz-Rangliste** slide after a quiz block to show up to ten participants ranked by points from earlier quiz slides. The preview can use example scores or answers you enter during rehearsal.
+On a **Quiz** slide, enable **Mehrere Optionen als richtig markieren** when several individual answers are valid. Participants choose one option. The countdown starts as soon as the slide opens. A correct answer earns between 500 and 1,000 points, depending on the time left. **Ergebnisse freigeben** shows the valid options, and each participant sees whether their own answer was right and how many points it earned. Insert a **Quiz-Rangliste** slide after a quiz block to show up to ten participants ranked by points from earlier quiz slides. A second leaderboard starts from the previous standings and animates the changes. Sessions recorded before speed scoring keep one point per correct answer. The preview can use example scores or answers you enter during rehearsal.
+
+Under **Live-Einstellungen → Musik für Quizfragen**, choose a bundled track or upload an MP3, M4A, OGG or WAV file of up to 10 MB. The music plays in **Beameransicht** while a quiz question is open. Browsers block sound in a tab nobody has used yet, so select **Musik aktivieren** there once before you begin.
 
 Use **Hinweis für Teilnehmende** below a poll, word cloud or other non-quiz question to add an example or instructions of up to 300 characters. Participants see the hint under the question. On the projector, open **Hinweis zur Frage** to show it. In the host view, **Frage korrigieren** adjusts the current question text and its hint for this session. Answers stay attached to the same question. The presentation editor controls the text for future sessions.
 
@@ -80,9 +83,9 @@ Choose **PDF importieren** when adding a slide to reuse selected pages from a PD
 Use **Design** in the editor to choose a palette, an accent color and a heading font for the presentation. Open **Folieneinstellungen → Layout** to align or resize a slide title or change how an image is displayed. An imported PDF page starts with **Nur Bild**, which fits the original page on the projector. Preview the design before presenting. Shared results keep the design and layouts used in their session.
 
 1. Open **Live-Einstellungen** in the editor toolbar to set the participation pace, when questions are accepted, whether they require approval, and how the projector reveals results. Add a Q&A slide if you want to reserve time for questions.
-2. Select **Vorschau** to rehearse with test answers. Incomplete slides show what to finish. Use the arrow keys to move between slides, or switch between projector and participant views on a phone. Choose **Präsentieren** once every slide is ready to open a real room. Share the code or link and open **Beameransicht** for the audience. The host can navigate with the arrow keys, pause polling and show results independently. Quiz questions have a separate start button.
+2. Select **Vorschau** to rehearse with test answers. Incomplete slides show what to finish. Use the arrow keys to move between slides, or switch between projector and participant views on a phone. Choose **Präsentieren** once every slide is ready to open a real room. Share the code or link and open **Beameransicht** for the audience. The host can navigate with the arrow keys, pause polling and show results independently. Quiz questions start their countdown when you open the slide.
    Use **Startoptionen** beside **Präsentieren** to open a new room directly on the first or the current slide. The first-slide option skips reserve slides. An existing session opens at its current position.
-   In **Beameransicht**, open **Steuerung** for slide navigation, quiz start, result visibility and join instructions. The arrow keys, Enter for a ready quiz, H for results and I for instructions also work with the controls folded away.
+   In **Beameransicht**, open **Steuerung** for slide navigation, result visibility and join instructions. The arrow keys, H for results and I for instructions also work with the controls folded away.
    The host and projector show how many people have answered the current question, including before results are released. A participant counts once per slide. For private results and short forms, the response count appears in the host view only.
    For a choice poll, use **Diagramm und Werte** in the host view to change the chart, labels or result order during the session. These changes apply to the session and its reports.
    Use **Überspringen** in the editor to keep a slide in reserve. Next and previous ignore reserve slides. To show one during a session, select it directly in the host's slide navigation.
