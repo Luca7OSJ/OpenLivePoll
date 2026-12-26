@@ -167,7 +167,7 @@ export async function saveAnswer(id: string, guest: Guest, input: unknown) {
       status, publishedAt: slide.type === "open" && status === "visible" ? sql`clock_timestamp()` : undefined,
       correct: isCorrectQuizAnswer(slide, slide.type === "quiz" ? choices[0] ?? undefined : words[0]),
       // Kept for wrong answers too, so a later correction by the host rewards the original response time.
-      speedPoints: (slide.type === "quiz" || slide.type === "quiz-text") && room.deadline 
+      speedPoints: (slide.type === "quiz" || slide.type === "quiz-text") && room.deadline
         ? slide.scoring === "fixed" ? maxQuizPoints : quizSpeedPoints(slide.seconds, room.deadline.getTime() - now.getTime()) : null,
     }).onConflictDoNothing().returning({ id: answers.id });
     if (saved) {
