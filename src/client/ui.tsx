@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { IconChartBar, IconAlertCircle, IconLoader2, IconTextSize, IconCursorText, IconTypography, IconBolt, IconMessages, IconAdjustmentsHorizontal, IconListNumbers, IconHash, IconChartDots3, IconChartScatter, IconKeyboard, IconPhoto, IconMapPin, IconForms, IconQrcode, IconVideo, IconLayoutColumns, IconTrophy } from "@tabler/icons-react";
+import { IconChartBar, IconAlertCircle, IconLoader2, IconTextSize, IconCursorText, IconTypography, IconBolt, IconMessages, IconAdjustmentsHorizontal, IconListNumbers, IconHash, IconChartDots3, IconChartScatter, IconKeyboard, IconPhoto, IconMapPin, IconForms, IconQrcode, IconVideo, IconLayoutColumns, IconTrophy, IconUsersGroup } from "@tabler/icons-react";
 import type { SlideType } from "../shared/model";
 import { defaultAppName, type SignInProvider } from "../shared/site";
 
@@ -30,6 +30,7 @@ export const slideDetails = {
   grid: { label: "2×2-Raster", Icon: IconChartScatter },
   pin: { label: "Bild markieren", Icon: IconMapPin },
   guess: { label: "Zahl schätzen", Icon: IconHash },
+  "quiz-lobby": { label: "Quiz-Lobby", Icon: IconUsersGroup },
   quiz: { label: "Quiz", Icon: IconBolt },
   "quiz-text": { label: "Quiz mit Texteingabe", Icon: IconKeyboard },
   leaderboard: { label: "Quiz-Rangliste", Icon: IconTrophy },

@@ -3770,7 +3770,7 @@ test("reuses selected slides in source order with image references, undo and the
   } });
   expect(draftResponse.status()).toBe(201);
   const { id: draftSourceId } = await draftResponse.json();
-  const slides = Array.from({ length: 48 }, (_, index) => ({ type: "text", title: `Teil ${index + 1}`, body: "" }));
+  const slides = Array.from({ length: 198 }, (_, index) => ({ type: "text", title: `Teil ${index + 1}`, body: "" }));
   const targetResponse = await page.request.post("/api/decks", { data: { title: "Aktueller Workshop", slides } });
   expect(targetResponse.status()).toBe(201);
   const { id } = await targetResponse.json();
@@ -3809,10 +3809,10 @@ test("reuses selected slides in source order with image references, undo and the
   await expect(question).toBeFocused();
   await expect(question).toHaveValue(earlySlides[0].title);
   await expect(open).toBeDisabled();
-  await expect.poll(async () => (await readTarget()).slides.length).toBe(50);
+  await expect.poll(async () => (await readTarget()).slides.length).toBe(200);
   expect((await readTarget()).slides.slice(1, 3)).toEqual([earlySlides[0], earlySlides[2]]);
   await page.getByRole("button", { name: "Rückgängig", exact: true }).click();
-  await expect.poll(async () => (await readTarget()).slides.length).toBe(48);
+  await expect.poll(async () => (await readTarget()).slides.length).toBe(198);
 
   await open.click();
   await importButton.click();
@@ -4082,11 +4082,11 @@ test("copies draft slides across tabs for the same host and respects the inserti
     await expect(destination).toHaveURL(/\/decks\/[a-f0-9-]{36}$/u);
     expect(await readSlides(new URL(destination.url()).pathname.split("/").at(-1)!)).toEqual([copiedChoice, cloud]);
 
-    const almostFull = await create("Fast voll", Array.from({ length: 49 }, (_, i) => ({ type: "text", title: `Teil ${i + 1}`, body: "" })));
+    const almostFull = await create("Fast voll", Array.from({ length: 199 }, (_, i) => ({ type: "text", title: `Teil ${i + 1}`, body: "" })));
     await destination.goto(`/decks/${almostFull}`);
     await paste.click();
     await expect(destination.getByRole("alert")).toContainText("Platz für eine Folie");
-    expect((await readSlides(almostFull)).length).toBe(49);
+    expect((await readSlides(almostFull)).length).toBe(199);
 
     const raw = await page.evaluate(() => localStorage.getItem("openlivepoll:slide-clipboard"));
     expect(raw).not.toBeNull();
@@ -4178,13 +4178,13 @@ test("edits groups of slides with mouse, keyboard and touch-sized controls", asy
 
   const nearLimit = await page.request.post("/api/decks", { data: {
     title: "Fast vollständige Präsentation",
-    slides: Array.from({ length: 49 }, (_, i) => ({ type: "text", title: `Teil ${i + 1}`, body: "" })),
+    slides: Array.from({ length: 199 }, (_, i) => ({ type: "text", title: `Teil ${i + 1}`, body: "" })),
   } });
   expect(nearLimit.status()).toBe(201);
   await page.goto(`/decks/${(await nearLimit.json()).id}`);
   await select.click();
   await tools.getByRole("button", { name: "Alle auswählen", exact: true }).click();
-  await expect(tools.getByText("49 Folien ausgewählt")).toBeVisible();
+  await expect(tools.getByText("199 Folien ausgewählt")).toBeVisible();
   await expect(tools.getByRole("button", { name: "Folien duplizieren", exact: true })).toBeDisabled();
   await row(1, "Teil 1").press("Escape");
   await expect(select).toHaveAttribute("aria-pressed", "false");
@@ -5313,7 +5313,7 @@ test("scores typed quiz answers and host corrections without leaking answer vari
 test("keeps speaker notes private across authoring, rehearsal and live presentation", async ({ page, browser }) => {
   await newHost(page);
   const maxNotes = "備".repeat(4000);
-  const longDeck = { title: "Notizgrenze", slides: Array.from({ length: 50 }, (_, index) => ({
+  const longDeck = { title: "Notizgrenze", slides: Array.from({ length: 200 }, (_, index) => ({
     type: "text", title: `Folie ${index + 1}`, body: "", speakerNotes: maxNotes,
   })) };
   const created = await page.request.post("/api/decks", { data: longDeck });
